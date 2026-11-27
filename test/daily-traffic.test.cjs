@@ -21,6 +21,8 @@ test('daily traffic hides old date results immediately, aborts stale requests an
  const {DailyTrafficDashboard}=load('components/views/DailyTrafficDashboard.tsx',mocks),render=()=>harness.render(()=>DailyTrafficDashboard({rooftop:'South Morang',onOpenLead(){}}));
  render();requests[0].resolve({data:summary});await new Promise(resolve=>setImmediate(resolve));let tree=render();
  assert.ok(nodes(tree).some(node=>node.props?.label==='Unassigned'));assert.ok(nodes(tree).some(node=>node.props?.children==='Export Daily PULSE / Traffic'));
+ const exports=nodes(tree).filter(node=>node.type==='button'&&/^Export (Weekly|Monthly) PULSE$/.test(node.props.children));
+ assert.equal(exports.length,2);assert.match(exports[0].props.title,/2026-11-16 12:00am - 2026-11-22 11:59pm/);assert.match(exports[1].props.title,/2026-11-01 12:00am - 2026-11-30 11:59pm/);
  const headers=nodes(tree).filter(node=>node.type==='th'&&node.props.scope==='col').map(node=>node.props.children);
  assert.deepEqual(headers,['Salesperson / daily coverage','Diary Items','Next Action Set','Lost','Sold']);
  const summaryCards=nodes(tree).find(node=>node.type==='section'&&node.props['aria-label']==='Team daily metrics');
@@ -28,5 +30,14 @@ test('daily traffic hides old date results immediately, aborts stale requests an
  nodes(tree).find(node=>node.type==='input'&&node.props.type==='date').props.onChange({target:{value:'2026-11-19'}});tree=render();assert.ok(!nodes(tree).some(node=>node.props?.label==='Unassigned'));assert.equal(requests[0].options.signal.aborted,true);
  requests[1].resolve({data:{...summary,date:'2026-11-19'}});await new Promise(resolve=>setImmediate(resolve));render();role='sales_consultant';render();requests.at(-1).resolve({data:summary});await new Promise(resolve=>setImmediate(resolve));tree=render();
  assert.ok(!nodes(tree).some(node=>node.props?.label==='Unassigned'||node.props?.label==='Pending approvals'));assert.ok(!nodes(tree).some(node=>node.props?.children==='Export Daily PULSE / Traffic'));
+ assert.ok(!nodes(tree).some(node=>typeof node.props?.children==='string'&&/^Export (Weekly|Monthly) PULSE$/.test(node.props.children)));
  role='contractor';assert.equal(render(),null);
+});
+
+test('Pulse downloads send the selected period and use full-period filenames',async()=>{
+ let endpoint,filename,blob;const helpers=load('lib/daily-traffic.ts',{'./api':{}},{fetch:async url=>{endpoint=url;return {ok:true,headers:{get:()=> 'application/pdf'},blob:async()=>new Blob(['pdf'])};},URL:{createObjectURL:value=>{blob=value;return 'blob:test';},revokeObjectURL(){}},document:{createElement:()=>({set download(value){filename=value;},click(){}})},setTimeout:fn=>fn()});
+ await helpers.downloadDailyPulsePdf({date:'2026-11-25'},'BYD South Morang',null,'week');
+ assert.equal(new URL(endpoint,'https://test').searchParams.get('period'),'week');assert.equal(filename,'weekly-pulse-2026-11-23-to-2026-11-29.pdf');assert.ok(blob);
+ await helpers.downloadDailyPulsePdf({date:'2024-02-10'},'BYD South Morang',null,'month');assert.equal(filename,'monthly-pulse-2024-02-01-to-2024-02-29.pdf');
+ assert.deepEqual(helpers.pulseReportDates('2026-12-31','month'),{startDate:'2026-12-01',endDate:'2026-12-31'});
 });

@@ -30,21 +30,29 @@ export function exportDailyTraffic(data:TrafficData,scope:string){
  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  const link=document.createElement('a');link.href=url;link.download='daily-pulse-traffic-'+data.date+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export async function downloadDailyPulsePdf(data:TrafficData,scope:string,user?:{name?:string;role?:string}|null){
- const params=new URLSearchParams({date:data.date,rooftop:scope});
+export type PulsePeriod='day'|'week'|'month';
+export function pulseReportDates(date:string,period:PulsePeriod){
+ const start=new Date(date+'T00:00:00Z'),end=new Date(start);
+ if(period==='week'){start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);end.setTime(+start);end.setUTCDate(end.getUTCDate()+6);}
+ if(period==='month'){start.setUTCDate(1);end.setUTCMonth(end.getUTCMonth()+1,0);}
+ return {startDate:start.toISOString().slice(0,10),endDate:end.toISOString().slice(0,10)};
+}
+export async function downloadDailyPulsePdf(data:TrafficData,scope:string,user?:{name?:string;role?:string}|null,period:PulsePeriod='day'){
+ const params=new URLSearchParams({date:data.date,rooftop:scope,period});
  if(user?.name)params.set('userName',user.name);
  if(user?.role)params.set('userRole',user.role);
  const endpoint='/api/daily-traffic/pdf?'+params.toString();
  try{
   const res=await fetch(endpoint,{method:'GET',headers:{Accept:'application/pdf, text/html, */*'}});
-  if(!res.ok)throw new Error('PDF request failed');
+  if(!res.ok)throw new Error('Pulse report could not be generated. Please retry.');
   const contentType=res.headers.get('content-type')||'';
   if(contentType.includes('application/pdf')){
    const blob=await res.blob();
    const blobUrl=URL.createObjectURL(blob);
    const link=document.createElement('a');
    link.href=blobUrl;
-   link.download='daily-pulse-wrap-'+data.date+'.pdf';
+   const range=pulseReportDates(data.date,period);
+   link.download=period==='day'?'daily-pulse-wrap-'+data.date+'.pdf':(period==='week'?'weekly':'monthly')+'-pulse-'+range.startDate+'-to-'+range.endDate+'.pdf';
    link.click();
    setTimeout(()=>URL.revokeObjectURL(blobUrl),2000);
    return;
@@ -56,8 +64,8 @@ export async function downloadDailyPulsePdf(data:TrafficData,scope:string,user?:
    printWindow.document.close();
    printWindow.focus();
    setTimeout(()=>{try{printWindow.print();}catch(_){}},500);
-  }
- }catch(_){
-  window.open(endpoint,'_blank');
+  }else throw new Error('Allow pop-ups to open the printable Pulse report, then retry.');
+ }catch(error){
+  throw error instanceof Error?error:new Error('Pulse report could not be generated. Please retry.');
  }
 }
