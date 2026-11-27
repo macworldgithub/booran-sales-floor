@@ -77,6 +77,7 @@ export interface Lead {
   dealer_code?: string;
   owner_name?: string;
   owner_id?: string | null;
+  sale_readiness?: {ready:boolean;missing:string[]};
   business_name?: string;
   business_id?: string | null;
   source_channel?: string;

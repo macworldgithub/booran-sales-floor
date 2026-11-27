@@ -83,6 +83,8 @@ export function Customer360Modal({
   if (!isOpen || !lead) return null;
 
   const hasOpenAction = Boolean(lead.next_action && lead.next_action.status !== 'completed');
+  const saleReady = lead.sale_readiness?.ready === true;
+  const saleBlocked = lead.sale_readiness ? `Before marking Sold, complete: ${lead.sale_readiness.missing.join(', ')}.` : 'Refresh customer details to check the requirements for Sold.';
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,6 +113,7 @@ export function Customer360Modal({
   const handleStatusChange = async (newStatus: string) => {
     if (newStatus === 'lost') { setRequestLost(true); return; }
     if (isUpdatingStatus || isSubmittingNote) return;
+    if (newStatus === 'sold' && !saleReady) { setMutationError(saleBlocked); return; }
     setMutationError(null);
     setIsUpdatingStatus(true);
     try {
@@ -228,7 +231,8 @@ export function Customer360Modal({
                   <button
                     key={st}
                     onClick={() => handleStatusChange(st)}
-                    disabled={isUpdatingStatus || isSubmittingNote || (lead.loss_review?.status === 'pending' && st !== 'sold') || (st === 'lost' && ['lost', 'sold'].includes(lead.status))}
+                    disabled={isUpdatingStatus || isSubmittingNote || (st === 'sold' && !saleReady) || (lead.loss_review?.status === 'pending' && st !== 'sold') || (st === 'lost' && ['lost', 'sold'].includes(lead.status))}
+                    title={st === 'sold' && !saleReady ? saleBlocked : undefined}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                       lead.status === st
                         ? 'bg-red-600 text-white shadow-sm'
@@ -239,6 +243,7 @@ export function Customer360Modal({
                   </button>
                 ))}
               </div>
+              {!saleReady && <p className="mt-2 text-xs text-amber-800">{saleBlocked}</p>}
             </div>
 
             {onOpenBookDrive && (
@@ -294,7 +299,7 @@ export function Customer360Modal({
           {activeTab === 'profile' && <LostLeadReview key={`loss-${lead._id}`} lead={lead} requestOpen={requestLost} onUpdated={updated => { setRequestLost(false); onLeadUpdated?.(updated); }} />}
           {activeTab === 'profile' && user?.canAllocate && <CustomerMerge key={`merge-${lead._id}`} lead={lead} onMerged={primary => { (onLeadMerged || onLeadUpdated)?.(primary); }} />}
           {activeTab === 'profile' && <WorkflowHistory key={`history-${lead._id}`} leadId={lead._id} />}
-          {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} />}
+          {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} saleReadiness={lead.sale_readiness} />}
           {activeTab === 'profile' && <div ref={messagesRef}><CustomerMessages key={lead._id} lead={lead} contactBusy={editingPhone} onBusyChange={setSendingMessage} onMessageSent={() => {
             leadApi.getLead(lead._id).then((result) => { if (result.data) onLeadUpdated?.(result.data); }).catch(() => {});
           }} /></div>}

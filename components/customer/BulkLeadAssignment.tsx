@@ -20,6 +20,7 @@ export function BulkLeadAssignment({ leads, onCompleted }: {
   const [deliveryDate, setDeliveryDate] = useState('');
   const [cleanupReason, setCleanupReason] = useState('');
   const selected = leads.filter(lead => ids.includes(lead._id));
+  const saleBlocked = selected.filter(lead => lead.sale_readiness?.ready !== true);
   const first = selected[0]?._id;
   useEffect(() => {
     let active = true;
@@ -41,7 +42,7 @@ export function BulkLeadAssignment({ leads, onCompleted }: {
     <details className="my-3 rounded-xl border p-3 text-sm">
       <summary className="cursor-pointer font-bold">Bulk reassignment &amp; cleanup · select customers from this page</summary>
       <p className="my-2 text-xs text-slate-600">
-        Reassign up to 100 customers, or bulk-close historical unassigned leads as Sold or Lost (without sending automated SMS).
+        Reassign up to 100 customers, or bulk-close historical leads as Sold or Lost (without sending automated SMS). Sold requires an assigned salesperson and a valid customer name, phone number and email.
       </p>
       <div className="mb-2 flex flex-wrap gap-2 text-xs">
         <button
@@ -105,7 +106,7 @@ export function BulkLeadAssignment({ leads, onCompleted }: {
         </button>
         <button
           type="button"
-          disabled={busy || !selected.length}
+          disabled={busy || !selected.length || saleBlocked.length > 0}
           className="min-h-11 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 disabled:opacity-50"
           onClick={() => setCleanupMode(cleanupMode === 'sold' ? 'none' : 'sold')}
         >
@@ -120,6 +121,7 @@ export function BulkLeadAssignment({ leads, onCompleted }: {
           Mark {selected.length} Lost (cleanup)…
         </button>
       </div>
+      {saleBlocked.length > 0 && <p className="mt-2 text-xs text-amber-800">Sold is unavailable for {saleBlocked.length} selected customer(s). {saleBlocked.slice(0,3).map(lead => `${lead.name}: ${lead.sale_readiness?.missing.join(', ') || 'refresh customer details'}`).join('; ')}.</p>}
       {cleanupMode !== 'none' && selected.length > 0 && (
         <div className="mt-3 space-y-2 rounded-lg border bg-slate-50 p-3 text-xs">
           <p className="font-bold">
@@ -148,9 +150,10 @@ export function BulkLeadAssignment({ leads, onCompleted }: {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || selected.length > 100}
+              disabled={busy || selected.length > 100 || (cleanupMode === 'sold' && saleBlocked.length > 0)}
               className="rounded-lg bg-slate-900 px-3 py-2 font-semibold text-white disabled:opacity-50"
               onClick={async () => {
+                if (cleanupMode === 'sold' && saleBlocked.length) { setMessage('Complete assignment and customer details for every selected customer before marking Sold.'); return; }
                 setBusy(true); setMessage('');
                 try {
                   const res = await crmApi.bulkStatus(selected.map(l => l._id), {
