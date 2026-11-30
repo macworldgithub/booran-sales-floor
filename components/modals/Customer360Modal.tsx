@@ -168,7 +168,7 @@ export function Customer360Modal({
         {mutationError && <p role="alert" className="bg-red-50 p-4 text-sm text-red-700">{mutationError}</p>}
         {/* Toast Feedback */}
         {toastMessage && (
-          <div className="bg-emerald-600 text-white text-xs px-4 py-2 font-medium flex items-center gap-2 animate-in fade-in">
+          <div role="status" className="bg-emerald-600 text-white text-xs px-4 py-2 font-medium flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4" />
             <span>{toastMessage}</span>
           </div>
@@ -297,7 +297,11 @@ export function Customer360Modal({
           {activeTab === 'profile' && <CustomerConsent key={`consent-${lead._id}`} lead={lead} onUpdated={updated=>onLeadUpdated?.(updated)}/>}
           {activeTab === 'profile' && (!lead.next_action||lead.next_action.status==='completed')&&lead.loss_review?.status!=='pending'&&!['sold','lost'].includes(lead.status)&&<p className="rounded-lg bg-blue-50 p-3 text-sm">Next best action: record a customer contact and choose the next follow-up date above.</p>}
           {activeTab === 'profile' && <LostLeadReview key={`loss-${lead._id}`} lead={lead} requestOpen={requestLost} onUpdated={updated => { setRequestLost(false); onLeadUpdated?.(updated); }} />}
-          {activeTab === 'profile' && user?.canAllocate && <CustomerMerge key={`merge-${lead._id}`} lead={lead} onMerged={primary => { (onLeadMerged || onLeadUpdated)?.(primary); }} />}
+          {activeTab === 'profile' && user?.canAllocate && <CustomerMerge key={`merge-${lead._id}`} lead={lead} onMerged={primary => {
+            (onLeadMerged || onLeadUpdated)?.(primary);
+            setToastMessage('Customer records merged');
+            setTimeout(() => setToastMessage(null), 3000);
+          }} />}
           {activeTab === 'profile' && <WorkflowHistory key={`history-${lead._id}`} leadId={lead._id} />}
           {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} saleReadiness={lead.sale_readiness} onLeadUpdated={onLeadUpdated} />}
           {activeTab === 'profile' && <div ref={messagesRef}><CustomerMessages key={lead._id} lead={lead} contactBusy={editingPhone} onBusyChange={setSendingMessage} onMessageSent={() => {

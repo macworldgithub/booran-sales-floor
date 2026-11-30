@@ -24,6 +24,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     );
     const archiveDownload = ['GET', 'HEAD'].includes(request.method) && path.length === 5 && path[0] === 'iappraise' && path[1] === 'archive' && path[3] === 'media';
     const virtualyardCsv = request.method === 'POST' && path[0] === 'integrations' && path[1] === 'virtualyard' && path[2] === 'csv';
+    const customerMerge = request.method === 'POST' && path.length === 3 && path[0] === 'leads' && path[2] === 'merge';
     const csvUpload = virtualyardCsv && path.length === 3 && request.headers.get('content-type') === 'text/csv';
     const headers = new Headers({ 'Content-Type': binaryUpload ? 'application/octet-stream' : csvUpload ? 'text/csv' : 'application/json' });
     let body: string | ArrayBuffer | undefined;
@@ -60,7 +61,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv ? 85000 : 25000),
+      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || customerMerge ? 85000 : 25000),
       cache: 'no-store',
       redirect: 'error',
     });

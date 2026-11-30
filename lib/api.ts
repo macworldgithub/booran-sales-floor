@@ -67,6 +67,45 @@ export async function fetchApi<T>(
   }
 }
 
+export class MergeUnconfirmedError extends Error {
+  constructor() {
+    super('The merge hasn’t been confirmed yet. It may still be processing.');
+  }
+}
+
+function mergeResult(lead: Lead, generation: number) {
+  if (generation !== sessionGeneration) throw new DOMException('The session changed.', 'AbortError');
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('booran:data-changed'));
+  return lead;
+}
+
+async function checkCustomerMerge(primaryId: string, duplicateId: string) {
+  const generation = sessionGeneration;
+  const endpoint = `/leads/${encodeURIComponent(primaryId)}/merge-status?duplicateId=${encodeURIComponent(duplicateId)}`;
+  const result = await fetchApi<Lead | null>(endpoint, { timeoutMs: 5000 }).catch((error: Error & { status?: number }) => {
+    if (error.name === 'AbortError' || [401, 403, 409].includes(error.status ?? 0)) throw error;
+    throw new MergeUnconfirmedError();
+  });
+  if (!result.data) throw new MergeUnconfirmedError();
+  return mergeResult(result.data, generation);
+}
+
+async function mergeCustomer(primaryId: string, duplicateId: string) {
+  const generation = sessionGeneration;
+  try {
+    const result = await fetchApi<Lead>(`/leads/${encodeURIComponent(primaryId)}/merge`, {
+      method: 'POST', body: JSON.stringify({ duplicateId, confirmSameCustomer: true }),
+      timeoutMs: 90000, notifyDataChanged: false,
+    });
+    if (result.data) return mergeResult(result.data, generation);
+  } catch (error) {
+    const { status, name } = error as Error & { status?: number };
+    if (name === 'AbortError' || (status && status < 500 && status !== 408)) throw error;
+  }
+  if (generation !== sessionGeneration) throw new DOMException('The session changed.', 'AbortError');
+  return checkCustomerMerge(primaryId, duplicateId);
+}
+
 // ─── AUTH ────────────────────────────────────────────────────────────────────
 
 export const authApi = {
@@ -95,7 +134,8 @@ export const leadApi = {
   },
   getLead: (id: string) => fetchApi<Lead>(`/leads/${encodeURIComponent(id)}`),
   getRelated: (id: string, search = '') => fetchApi<{ duplicates: Lead[]; merged: Lead[] }>(`/leads/${encodeURIComponent(id)}/related?search=${encodeURIComponent(search)}`),
-  merge: (primaryId: string, duplicateId: string) => fetchApi<Lead>(`/leads/${encodeURIComponent(primaryId)}/merge`, { method: 'POST', body: JSON.stringify({ duplicateId, confirmSameCustomer: true }) }),
+  merge: mergeCustomer,
+  checkMerge: checkCustomerMerge,
   getAssignees: (id: string) => fetchApi<{ id: string; name: string; email: string }[]>(`/leads/${encodeURIComponent(id)}/assignees`),
   assign: (id: string, assigneeId: string | null, expectedOwnerId: string | null) =>
     fetchApi<Lead>(`/leads/${encodeURIComponent(id)}/assignment`, { method: 'PATCH', body: JSON.stringify({ assigneeId, expectedOwnerId }) }),

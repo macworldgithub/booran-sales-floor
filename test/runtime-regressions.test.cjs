@@ -67,6 +67,98 @@ test('API deadlines show a useful retry message while caller cancellation remain
   await assert.rejects(api.fetchApi('/connex/status'), error=>error.name==='AbortError');
 });
 
+test('customer merge confirms a lost write response without replaying the mutation', async () => {
+  const primary = { _id: 'primary', name: 'Merged customer' };
+  const calls = [], deadlines = [], events = [];
+  const { leadApi } = load('lib/api.ts', {
+    fetch: async (url, options) => {
+      calls.push([url, options.method || 'GET']);
+      if (options.method === 'POST') throw new DOMException('signal timed out', 'TimeoutError');
+      return Response.json({ success: true, data: primary });
+    },
+    AbortSignal: { timeout(ms) { deadlines.push(ms); return AbortSignal.timeout(ms); } },
+    window: { dispatchEvent: event => events.push(event.type) }, console: { error() {} },
+  });
+  assert.deepEqual(await leadApi.merge('primary', 'secondary'), primary);
+  assert.deepEqual(calls, [
+    ['/api/leads/primary/merge', 'POST'],
+    ['/api/leads/primary/merge-status?duplicateId=secondary', 'GET'],
+  ]);
+  assert.deepEqual(deadlines, [90000, 5000]);
+  assert.deepEqual(events, ['booran:data-changed']);
+});
+
+test('the API proxy gives merge writes more time without extending status reads', async () => {
+  const deadlines = [];
+  const proxy = load('app/api/[...path]/route.ts', {
+    fetch: async () => Response.json({ success: true }),
+    AbortSignal: { timeout(ms) { deadlines.push(ms); return AbortSignal.timeout(ms); } },
+    process: { env: { API_URL: 'https://backend.test/api' } },
+  });
+  for (const [method, action] of [['POST', 'merge'], ['GET', 'merge-status']]) {
+    const path = ['leads', 'primary', action];
+    const url = new URL(`https://floor.test/api/${path.join('/')}`);
+    const response = await proxy[method](Object.assign(new Request(url, { method }), { nextUrl: url }), { params: Promise.resolve({ path }) });
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(deadlines, [85000, 25000]);
+});
+
+test('customer merge separates an unconfirmed save from a rejected write', async () => {
+  const calls = [], events = [];
+  let writeStatus = 503, checkData = null;
+  const { leadApi, MergeUnconfirmedError } = load('lib/api.ts', {
+    fetch: async (_url, options) => {
+      calls.push(options.method || 'GET');
+      return options.method === 'POST'
+        ? Response.json({ success: false, error: 'Write rejected' }, { status: writeStatus })
+        : Response.json({ success: true, data: checkData });
+    },
+    window: { dispatchEvent: event => events.push(event.type) }, console: { error() {} },
+  });
+  await assert.rejects(leadApi.merge('primary', 'secondary'), MergeUnconfirmedError);
+  assert.deepEqual(events, []);
+  checkData = { _id: 'primary' };
+  assert.deepEqual(await leadApi.checkMerge('primary', 'secondary'), checkData);
+  writeStatus = 409;
+  await assert.rejects(leadApi.merge('primary', 'secondary'), /Write rejected/);
+  assert.deepEqual(calls, ['POST', 'GET', 'GET', 'POST']);
+  assert.deepEqual(events, ['booran:data-changed']);
+});
+
+test('customer merge form checks the selected pair after an unconfirmed save', async t => {
+  const { hookHarness, nodes, fakeTimers } = require('./helpers/hook-harness.cjs');
+  const harness = hookHarness(), timers = fakeTimers(), calls = [], completed = [];
+  t.after(harness.cleanup);
+  const primary = { _id: 'primary', name: 'Test customer' }, secondary = { _id: 'secondary', name: 'Test duplicate' };
+  const updated = { ...primary, email: 'merged@example.test' };
+  const { MergeUnconfirmedError } = load('lib/api.ts');
+  const { CustomerMerge } = load('components/customer/CustomerMerge.tsx', { window: timers }, {
+    react: harness.react,
+    '@/lib/api': { MergeUnconfirmedError, leadApi: {
+      getRelated: async () => ({ data: { duplicates: [secondary] } }),
+      merge: async (...ids) => { calls.push(['merge', ...ids]); throw new MergeUnconfirmedError(); },
+      checkMerge: async (...ids) => { calls.push(['check', ...ids]); return updated; },
+    } },
+  });
+  const render = () => nodes(harness.render(() => CustomerMerge({ lead: primary, onMerged: lead => completed.push(lead) })));
+  const button = (tree, label) => tree.find(node => node.type === 'button' && node.props.children === label);
+  render().find(node => node.type === 'button').props.onClick();
+  render();
+  timers.run();
+  await Promise.resolve();
+  render().find(node => node.props['aria-label'] === 'Secondary customer').props.onChange({ target: { value: secondary._id } });
+  render().find(node => node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  await button(render(), 'Merge into primary').props.onClick();
+  const pending = render();
+  assert.deepEqual(completed, []);
+  assert.equal(button(pending, 'Merge into primary').props.disabled, true);
+  await button(pending, 'Check merge status').props.onClick();
+  assert.deepEqual(calls, [['merge', 'primary', 'secondary'], ['check', 'primary', 'secondary']]);
+  assert.deepEqual(completed, [updated]);
+  assert.equal(button(render(), 'Check merge status'), undefined);
+});
+
 test('sold stock stays unavailable and expired holds become available in the UI', () => {
   const { vehicleStatus } = load('lib/vehicle-status.ts');
   assert.deepEqual(vehicleStatus({ status: 'Sold', softHold: { held: true } }), { label: 'Sold', held: false, available: false });
