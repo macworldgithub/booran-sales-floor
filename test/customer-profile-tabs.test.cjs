@@ -42,6 +42,7 @@ test('Customer360Modal renders Profile/History/Business tabs cleanly and switche
     '@/components/customer/CustomerConsent': { CustomerConsent: noop },
     '@/components/customer/CustomerActivityFeed': { CustomerActivityFeed: noop },
     '@/components/customer/CustomerHistoryTab': { CustomerHistoryTab: MockHistory },
+    '@/components/customer/VehicleQuoteHistory': { VehicleQuoteHistory: noop },
     '@/components/customer/CustomerBusinessTab': { CustomerBusinessTab: MockBusiness },
     '@/components/customer/VirtualYardSourceDetails': { VirtualYardSourceDetails: MockVirtualYard },
   });

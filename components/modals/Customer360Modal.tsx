@@ -36,6 +36,7 @@ import { ConnexLeadActions } from '@/components/customer/ConnexLeadActions';
 import { CustomerConsent } from '@/components/customer/CustomerConsent';
 import { CustomerActivityFeed } from '@/components/customer/CustomerActivityFeed';
 import { CustomerHistoryTab } from '@/components/customer/CustomerHistoryTab';
+import { VehicleQuoteHistory } from '@/components/customer/VehicleQuoteHistory';
 import { CustomerBusinessTab } from '@/components/customer/CustomerBusinessTab';
 import { VirtualYardSourceDetails } from '@/components/customer/VirtualYardSourceDetails';
 
@@ -352,6 +353,7 @@ export function Customer360Modal({
             </form>
           </div>}
 
+          {activeTab === 'history' && <VehicleQuoteHistory key={`quotes-${lead._id}`} id={lead._id} scope="customer" />}
           {activeTab === 'history' && (
             <CustomerHistoryTab
               key={`tab-history-${lead._id}`}

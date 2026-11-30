@@ -47,6 +47,27 @@ function uploadProxy(fetch) {
   return module.exports;
 }
 
+test('quote proxy preserves authenticated PDF previews and rejects oversized quote submissions', async () => {
+  const bytes = new TextEncoder().encode('%PDF-1.7\nquote');
+  let calls = 0;
+  const proxy = uploadProxy(async (url, options) => {
+    calls++;
+    assert.equal(options.headers.get('cookie'), 'booran_session=fixture');
+    assert.equal(url.pathname, '/api/quotes/id/pdf');
+    return new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="Q.pdf"' } });
+  });
+  const preview = await proxy.GET({ nextUrl: new URL('https://floor.test/api/quotes/id/pdf'), method: 'GET', headers: new Headers({ cookie: 'booran_session=fixture' }) }, { params: Promise.resolve({ path: ['quotes', 'id', 'pdf'] }) });
+  assert.equal(preview.headers.get('content-type'), 'application/pdf');
+  assert.equal(preview.headers.get('content-disposition'), 'inline; filename="Q.pdf"');
+  assert.equal(preview.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(new Uint8Array(await preview.arrayBuffer()), bytes);
+  const nextUrl = new URL('https://floor.test/api/inventory/vehicles/id/quotes');
+  const request = new Request(nextUrl, { method: 'POST', body: new Uint8Array(2300 * 1024 + 1) });
+  const result = await proxy.POST({ nextUrl, method: request.method, headers: request.headers, body: request.body }, { params: Promise.resolve({ path: ['inventory', 'vehicles', 'id', 'quotes'] }) });
+  assert.equal(result.status, 413);
+  assert.equal(calls, 1);
+});
+
 test('private archive downloads retain binary bytes and attachment headers, and contractor proof retains its image type', async () => {
   const bytes = new Uint8Array([0, 255, 128, 13, 10]);
   let forwarded;

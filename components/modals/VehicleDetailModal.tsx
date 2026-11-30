@@ -21,6 +21,7 @@ import {
 import { Vehicle, Lead } from '@/lib/types';
 import { HoldingCostValue, HoldingCostDetails } from '@/components/customer/HoldingCost';
 import { InventoryProspectEngagement } from '@/components/customer/InventoryProspectEngagement';
+import { VehicleQuoteBuilder } from '@/components/customer/VehicleQuoteBuilder';
 import { inventoryApi } from '@/lib/api';
 
 interface VehicleDetailModalProps {
@@ -41,6 +42,7 @@ export function VehicleDetailModal({
   const [isSubmittingHold, setIsSubmittingHold] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showQuote, setShowQuote] = useState(false);
 
   const { user } = useAuth();
   const dialogRef = useDialog(isOpen, onClose);
@@ -48,6 +50,7 @@ export function VehicleDetailModal({
   if (!isOpen || !vehicle) return null;
 
   const { held: isHeld, label: stockStatus } = vehicleStatus(vehicle);
+  const canQuote = user && ['sales_consultant', 'sales_manager', 'manager', 'general_manager', 'dealer_principal', 'super_admin'].includes(user.role);
   const expiresAt = vehicle.softHold?.expiresAt && Number.isFinite(Date.parse(vehicle.softHold.expiresAt)) ? new Date(vehicle.softHold.expiresAt).toLocaleString('en-AU') : 'unknown';
 
   const handleToggleHold = async () => {
@@ -132,6 +135,10 @@ export function VehicleDetailModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {canQuote && <button type="button" className="min-h-11 rounded-xl bg-blue-800 px-4 text-sm font-bold text-white" onClick={() => setShowQuote(open => !open)}>
+            {showQuote ? 'Back to vehicle' : 'Create Quote'}
+          </button>}
+          {showQuote && canQuote ? <VehicleQuoteBuilder key={vehicle._id} vehicle={vehicle} /> : <>
           {/* Key Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -225,6 +232,7 @@ export function VehicleDetailModal({
               <Unlock className="mr-2 inline h-4 w-4" />Release hold
             </button>}
           </div>}
+          </>}
         </div>
       </div>
     </div>

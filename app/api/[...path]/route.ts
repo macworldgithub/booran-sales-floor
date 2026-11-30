@@ -29,10 +29,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const pulsePeriod = url.searchParams.get('period');
     const periodPulseDownload = pdfDownload && (pulsePeriod === 'week' || pulsePeriod === 'month');
     const csvUpload = virtualyardCsv && path.length === 3 && request.headers.get('content-type') === 'text/csv';
+    const quoteCreate = request.method === 'POST' && path.length === 4 && path[0] === 'inventory' && path[1] === 'vehicles' && path[3] === 'quotes';
+    const quotePdf = path.length === 3 && path[0] === 'quotes' && path[2] === 'pdf';
+    const quotePhoto = path.length === 5 && path[0] === 'quotes' && path[2] === 'photos';
     const headers = new Headers({ 'Content-Type': binaryUpload ? 'application/octet-stream' : csvUpload ? 'text/csv' : 'application/json' });
     let body: string | ArrayBuffer | undefined;
     if (!['GET', 'HEAD'].includes(request.method)) {
-      if (binaryUpload || csvUpload) {
+      if (binaryUpload || csvUpload || quoteCreate) {
         const reader = request.body?.getReader();
         const chunks: Uint8Array[] = [];
         let size = 0;
@@ -41,9 +44,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
             const { done, value } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > (csvUpload ? 4 : 2) * 1024 * 1024) {
+            if (size > (quoteCreate ? 2300 * 1024 : (csvUpload ? 4 : 2) * 1024 * 1024)) {
               await reader.cancel();
-              return Response.json({ success: false, error: csvUpload ? 'Each CSV file must be 4 MB or less.' : 'Upload chunks must not exceed 2 MB.' }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
+              return Response.json({ success: false, error: quoteCreate ? 'Use fewer or smaller quote photos.' : csvUpload ? 'Each CSV file must be 4 MB or less.' : 'Upload chunks must not exceed 2 MB.' }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
             }
             chunks.push(value);
           }
@@ -64,7 +67,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || customerMerge || periodPulseDownload ? 85000 : 25000),
+      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || quoteCreate || customerMerge || periodPulseDownload ? 85000 : 25000),
       cache: 'no-store',
       redirect: 'error',
     });
@@ -74,7 +77,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       (path[0] === 'deliveries' && path[2] === 'accessories' && path[4] === 'proof')
     );
     const responseType = response.headers.get('content-type') || '';
-    if (privateImage && /^image\/(?:jpeg|png|webp|gif|heic|heif)$/.test(responseType)) outgoing.set('Content-Type', responseType);
+    if ((privateImage || quotePhoto) && /^image\/(?:jpeg|png|webp|gif|heic|heif)$/.test(responseType)) outgoing.set('Content-Type', responseType);
+    if (quotePdf && response.ok && responseType === 'application/pdf') {
+      outgoing.set('Content-Type', 'application/pdf');
+      const disposition = response.headers.get('content-disposition');
+      if (disposition) outgoing.set('Content-Disposition', disposition);
+    }
     if (pdfDownload && response.ok) {
       outgoing.set('Content-Type', responseType.startsWith('application/pdf') ? 'application/pdf' : responseType.startsWith('text/html') ? 'text/html; charset=utf-8' : responseType);
       if (response.headers.get('content-disposition')) outgoing.set('Content-Disposition', response.headers.get('content-disposition')!);
