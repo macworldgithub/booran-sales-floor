@@ -124,6 +124,7 @@ export interface Lead {
   }[];
   post_sales_followup?: any;
   sold_at?: string;
+  sold_mark?: { user_id: string; name: string; at: string };
   delivery_date?: string;
   deal_number?: string;
   lost_at?: string;

@@ -20,7 +20,10 @@ interface NotificationCenterModalProps {
   unreadOnly?: boolean;
   onUnreadOnlyChange?: (value: boolean) => void;
   onOpenReply?: (reply: SmsReplyNotification) => Promise<void>;
+  onReadReply?: (id: string) => Promise<void>;
   onReadAll?: () => Promise<void>;
+  onReadAllNotifications?: () => Promise<void>;
+  onReadShowroomAlert?: (id: string) => void;
   onRefresh?: () => void;
   page?: number;
   totalPages?: number;
@@ -28,10 +31,12 @@ interface NotificationCenterModalProps {
   tradeAlerts?: TradeInAlert[];
   tradeError?: string;
   onOpenTradeAlert?: (alert: TradeInAlert) => Promise<void>;
+  onReadTradeAlert?: (id: string) => Promise<void>;
   managerNotes?: ManagerNoteAlert[];
   managerNoteTotal?: number;
   managerNoteError?: string;
   onOpenManagerNote?: (alert: ManagerNoteAlert) => Promise<void>;
+  onReadManagerNote?: (id: string) => Promise<void>;
 }
 
 export function NotificationCenterModal({
@@ -39,10 +44,10 @@ export function NotificationCenterModal({
   isOpen,
   onClose,
   onNavigateTab,
-  sms, smsError, smsLoading = false, unreadOnly = true, onUnreadOnlyChange, onOpenReply, onReadAll, onRefresh,
+  sms, smsError, smsLoading = false, unreadOnly = true, onUnreadOnlyChange, onOpenReply, onReadReply, onReadAll, onReadAllNotifications, onReadShowroomAlert, onRefresh,
   page = 1, totalPages = 0, onPageChange,
-  tradeAlerts = [], tradeError, onOpenTradeAlert,
-  managerNotes = [], managerNoteTotal = 0, managerNoteError, onOpenManagerNote,
+  tradeAlerts = [], tradeError, onOpenTradeAlert, onReadTradeAlert,
+  managerNotes = [], managerNoteTotal = 0, managerNoteError, onOpenManagerNote, onReadManagerNote,
 }: NotificationCenterModalProps) {
   const dialogRef = useDialog(isOpen, onClose);
   const [busy, setBusy] = useState(''), [actionError, setActionError] = useState('');
@@ -59,6 +64,13 @@ export function NotificationCenterModal({
     ...(summary?.crm.newLeads ? [{ id: 'new-leads', title: 'New Leads', body: `${summary.crm.newLeads.toLocaleString()} new leads in the selected locations.`, tab: 'leads' }] : []),
     ...(summary?.inventory.agingOver90Days ? [{ id: 'aging-stock', title: 'Aged Stock', body: `${summary.inventory.agingOver90Days.toLocaleString()} vehicles have been in stock for more than 90 days in the selected locations.`, tab: 'inventory' }] : []),
   ];
+  const markRead = (id: string, label: string, action?: (id: string) => void | Promise<void>) => action && (
+    <button type="button" disabled={Boolean(busy)} aria-label={`Mark as read: ${label}`}
+      onClick={() => run(`read-${id}`, async () => { await action(id); })}
+      className="min-h-11 shrink-0 px-2 text-xs font-bold text-blue-800 disabled:opacity-50">
+      {busy === `read-${id}` ? 'Marking read…' : 'Mark as Read'}
+    </button>
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
@@ -75,11 +87,30 @@ export function NotificationCenterModal({
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto flex-1">
+          {onReadAllNotifications && <button type="button" disabled={Boolean(busy) || !Boolean(managerNoteTotal || tradeAlerts.length || sms?.unreadCount || notifications.length)}
+            onClick={() => run('all-notifications', onReadAllNotifications)}
+            className="min-h-11 rounded-lg border border-blue-200 px-3 text-xs font-bold text-blue-800 disabled:opacity-50">
+            {busy === 'all-notifications' ? 'Marking read…' : 'Mark All as Read'}
+          </button>}
           {managerNoteError && <p role="alert" className="text-sm text-red-700">{managerNoteError}</p>}
-          {!!managerNoteTotal && <section aria-label="Manager note notifications" className="space-y-2"><h4 className="text-sm font-bold">Manager note changes ({managerNoteTotal} unread)</h4>{managerNotes.map(alert => <button type="button" key={alert._id} disabled={Boolean(busy)} className="min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 p-3 text-left" onClick={() => { if (onOpenManagerNote) void run(alert._id, () => onOpenManagerNote(alert)); }}><span className="block text-sm font-semibold">{alert.title}</span><span className="mt-1 block text-xs">{alert.dealership} · {new Date(alert.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne' })}</span><span className="mt-1 block text-xs font-bold text-blue-800">Open updated customer notes</span></button>)}{managerNoteTotal > managerNotes.length && <p className="text-xs text-slate-600">Showing the latest {managerNotes.length}. Open these to see older unread changes.</p>}</section>}
+          {!!managerNoteTotal && <section aria-label="Manager note notifications" className="space-y-2">
+            <h4 className="text-sm font-bold">Manager note changes ({managerNoteTotal} unread)</h4>
+            {managerNotes.map(alert => <div key={alert._id} className="rounded-xl border border-blue-200 bg-blue-50">
+              <button type="button" disabled={Boolean(busy)} className="min-h-11 w-full p-3 text-left" onClick={() => { if (onOpenManagerNote) void run(alert._id, () => onOpenManagerNote(alert)); }}>
+                <span className="block text-sm font-semibold">{alert.title}</span>
+                <span className="mt-1 block text-xs">{alert.dealership} · {new Date(alert.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne' })}</span>
+                <span className="mt-1 block text-xs font-bold text-blue-800">Open updated customer notes</span>
+              </button>
+              {markRead(alert._id, alert.title, onReadManagerNote)}
+            </div>)}
+            {managerNoteTotal > managerNotes.length && <p className="text-xs text-slate-600">Showing the latest {managerNotes.length} unread changes.</p>}
+          </section>}
           {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
           {tradeError && <p role="alert" className="text-sm text-red-700">{tradeError}</p>}
-          {!!tradeAlerts.length && <section aria-label="Service trade opportunities" className="space-y-2"><h4 className="text-sm font-bold">Upcoming service opportunities</h4>{tradeAlerts.map(alert => <button key={alert._id} disabled={Boolean(busy)} className="min-h-11 w-full space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left" onClick={() => { if (onOpenTradeAlert) void run(alert._id,() => onOpenTradeAlert(alert)); }}><span className="block text-sm">{alert.title}</span><span className="block text-xs text-slate-600">{alert.dealership} · Open customer</span></button>)}</section>}
+          {!!tradeAlerts.length && <section aria-label="Service trade opportunities" className="space-y-2"><h4 className="text-sm font-bold">Upcoming service opportunities</h4>{tradeAlerts.map(alert => <div key={alert._id} className="rounded-xl border border-amber-200 bg-amber-50">
+            <button type="button" disabled={Boolean(busy)} className="min-h-11 w-full space-y-2 p-3 text-left" onClick={() => { if (onOpenTradeAlert) void run(alert._id, () => onOpenTradeAlert(alert)); }}><span className="block text-sm">{alert.title}</span><span className="block text-xs text-slate-600">{alert.dealership} · Open customer</span></button>
+            {markRead(alert._id, alert.title, onReadTradeAlert)}
+          </div>)}</section>}
           {onOpenReply && <section aria-label="SMS reply notifications" className="space-y-3">
             <div className="flex items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-bold"><MessageSquare className="h-4 w-4" />SMS replies{sms ? ` (${sms.unreadCount} unread)` : ''}</h4><button type="button" disabled={smsLoading} onClick={onRefresh} className="min-h-11 px-2 text-xs font-bold text-blue-800 disabled:opacity-50">Refresh</button></div>
             <div className="flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={unreadOnly} onChange={event => onUnreadOnlyChange?.(event.target.checked)} />Unread only</label><button type="button" disabled={Boolean(busy) || !sms?.unreadCount} onClick={() => { if (onReadAll) void run('all', onReadAll); }} className="min-h-11 px-2 text-xs font-bold text-blue-800 disabled:opacity-50">{busy === 'all' ? 'Marking read…' : 'Mark all SMS replies read'}</button></div>
@@ -87,32 +118,31 @@ export function NotificationCenterModal({
             {sms?.warning && <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{sms.warning}</p>}
             {smsLoading && !sms && <p role="status" className="text-xs text-slate-500">Loading SMS replies…</p>}
             {sms && !sms.items.length && <p className="text-sm text-slate-500">{unreadOnly ? 'No unread SMS replies in the selected locations.' : 'No SMS replies in the selected locations.'}</p>}
-            {sms?.items.map(reply => <button type="button" key={reply.id} disabled={Boolean(busy)} onClick={() => void run(reply.id, () => onOpenReply(reply))} className={`w-full min-h-11 rounded-xl border p-3 text-left space-y-1 disabled:opacity-50 ${reply.read ? 'border-slate-200 bg-slate-50' : 'border-blue-200 bg-blue-50'}`}>
+            {sms?.items.map(reply => <div key={reply.id} className={`rounded-xl border ${reply.read ? 'border-slate-200 bg-slate-50' : 'border-blue-200 bg-blue-50'}`}><button type="button" disabled={Boolean(busy)} onClick={() => void run(reply.id, () => onOpenReply(reply))} className="w-full min-h-11 p-3 text-left space-y-1 disabled:opacity-50">
               <span className="flex items-start justify-between gap-2"><span className="break-words text-sm font-bold">{reply.customer}</span><span className="shrink-0 text-[11px] font-semibold">{reply.read ? 'Read' : 'New reply'}</span></span>
               <span className="block text-[11px] text-slate-500">{reply.dealership} · {new Date(reply.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', dateStyle: 'short', timeStyle: 'short' })}</span>
               <span className="block whitespace-pre-wrap break-words text-xs text-slate-700">{reply.body}</span>
               <span className="block text-xs font-bold text-blue-800">{busy === reply.id ? 'Opening…' : 'Open conversation'}</span>
-            </button>)}
+            </button>{!reply.read && markRead(reply.id, `SMS from ${reply.customer}`, onReadReply)}</div>)}
             {totalPages > 1 && <div className="flex items-center justify-between gap-2 text-xs"><button className="min-h-11 px-3 text-blue-800 disabled:opacity-50" disabled={page <= 1 || smsLoading} onClick={() => onPageChange?.(page - 1)}>Previous replies</button><span>{page}/{totalPages}</span><button className="min-h-11 px-3 text-blue-800 disabled:opacity-50" disabled={page >= totalPages || smsLoading} onClick={() => onPageChange?.(page + 1)}>Next replies</button></div>}
             <p className="text-[11px] text-slate-500">Replies are checked automatically. Opening a reply marks it read for your account only.</p>
           </section>}
           {!notifications.length && !onOpenReply && <p className="p-4 text-center text-sm text-slate-500">{summary ? 'No alerts in the selected locations.' : 'Load showroom data to view current alerts.'}</p>}
           {onOpenReply && notifications.length > 0 && <h4 className="border-t pt-3 text-xs font-bold text-slate-500">Showroom alerts</h4>}
           {notifications.map((n) => (
-            <button type="button"
-              key={n.id}
+            <div key={n.id} className="rounded-xl bg-slate-50 border border-slate-200"><button type="button"
               onClick={() => {
                 onNavigateTab(n.tab);
                 onClose();
               }}
-              className="w-full text-left p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200 cursor-pointer transition-colors space-y-1"
+              className="w-full text-left p-3 rounded-xl hover:bg-slate-100/80 cursor-pointer transition-colors space-y-1"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900">{n.title}</span>
 
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">{n.body}</p>
-            </button>
+            </button>{markRead(n.id, n.title, onReadShowroomAlert)}</div>
           ))}
         </div>
       </div>

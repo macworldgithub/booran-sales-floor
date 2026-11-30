@@ -33,6 +33,6 @@ export function useSmsNotifications(rooftop: string, enabled: boolean) {
   return { feed: current?.data || null, error, loading, refresh, page, setPage, unreadOnly, setUnreadOnly,
     totalPages: current?.totalPages || 0,
     read: async (id: string) => { await smsNotificationsApi.read(id, rooftop); refresh(); },
-    readAll: async () => { await smsNotificationsApi.readAll(rooftop); refresh(); },
+    readAll: async (includeAlerts = false) => { await smsNotificationsApi.readAll(rooftop, includeAlerts); refresh(); },
   };
 }

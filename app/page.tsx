@@ -94,6 +94,35 @@ function BooranSalesFloorApp() {
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [unifiedSummary, setUnifiedSummary] = useState<UnifiedSummary | null>(null);
+  const showroomReadKey = `booran:showroom-alerts:${JSON.stringify([user?.id, selectedRooftop])}`;
+  const [showroomRead, setShowroomRead] = useState<{ key: string; counts: Record<string, number> } | null>(null);
+  useEffect(() => {
+    try {
+      const counts = JSON.parse(window.localStorage.getItem(showroomReadKey) || '{}');
+      setShowroomRead({ key: showroomReadKey, counts: counts || {} });
+    } catch {
+      setShowroomRead({ key: showroomReadKey, counts: {} });
+    }
+  }, [showroomReadKey]);
+  const showroomCounts = {
+    'new-leads': unifiedSummary?.crm.newLeads || 0,
+    'open-actions': unifiedSummary?.inventory.openActionItems || 0,
+    'aging-stock': unifiedSummary?.inventory.agingOver90Days || 0,
+  };
+  const acknowledged = showroomRead?.key === showroomReadKey ? showroomRead.counts : {};
+  const unreadShowroom = (id: keyof typeof showroomCounts) => acknowledged[id] === showroomCounts[id] ? 0 : showroomCounts[id];
+  const showroomSummary = !salesOnly && unifiedSummary ? {
+    ...unifiedSummary,
+    crm: { ...unifiedSummary.crm, newLeads: unreadShowroom('new-leads') },
+    inventory: { ...unifiedSummary.inventory, openActionItems: unreadShowroom('open-actions'), agingOver90Days: unreadShowroom('aging-stock') },
+  } : null;
+  const readShowroomAlerts = (id?: string) => {
+    if (id && !Object.hasOwn(showroomCounts, id)) return;
+    const counts = { ...acknowledged,
+      ...(id ? { [id]: showroomCounts[id as keyof typeof showroomCounts] } : showroomCounts) };
+    try { window.localStorage.setItem(showroomReadKey, JSON.stringify(counts)); } catch {}
+    setShowroomRead({ key: showroomReadKey, counts });
+  };
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
@@ -208,7 +237,7 @@ function BooranSalesFloorApp() {
       {/* Main Content Area */}
       <div className="app-content flex-1 flex flex-col overflow-hidden min-w-0">
         <Header selectedRooftop={selectedRooftop}
-          unreadNotifications={Boolean(managerNotes.total || tradeAlerts.total || unifiedSummary?.crm.newLeads || unifiedSummary?.inventory.openActionItems)}
+          unreadNotifications={Boolean(managerNotes.total || tradeAlerts.total || showroomSummary?.crm.newLeads || showroomSummary?.inventory.openActionItems || showroomSummary?.inventory.agingOver90Days)}
           unreadSmsReplies={smsReplies.feed?.unreadCount || 0}
           role={role}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
@@ -354,7 +383,7 @@ function BooranSalesFloorApp() {
       />
 
       <NotificationCenterModal key={selectedRooftop}
-        summary={salesOnly ? null : unifiedSummary}
+        summary={showroomSummary}
         isOpen={isNotificationsOpen}
         onClose={() => { ++notificationVersion.current; setIsNotificationsOpen(false); }}
         onNavigateTab={(tab) => setActiveTab(tab)}
@@ -362,6 +391,21 @@ function BooranSalesFloorApp() {
         unreadOnly={smsReplies.unreadOnly} onUnreadOnlyChange={smsReplies.setUnreadOnly}
         page={smsReplies.page} totalPages={smsReplies.totalPages} onPageChange={smsReplies.setPage}
         onRefresh={() => { smsReplies.refresh(); tradeAlerts.refresh(); managerNotes.refresh(); }} onReadAll={smsReplies.readAll}
+        onReadReply={smsReplies.read}
+        onReadManagerNote={managerNotes.read}
+        onReadTradeAlert={tradeAlerts.read}
+        onReadShowroomAlert={readShowroomAlerts}
+        onReadAllNotifications={async () => {
+          const version = notificationVersion.current;
+          try {
+            await smsReplies.readAll(true);
+          } finally {
+            smsReplies.refresh();
+            managerNotes.refresh();
+            tradeAlerts.refresh();
+          }
+          if (showroomSummary && version === notificationVersion.current) readShowroomAlerts();
+        }}
         managerNotes={managerNotes.items} managerNoteTotal={managerNotes.total} managerNoteError={managerNotes.error}
         onOpenManagerNote={async alert => {
           const version = ++notificationVersion.current;

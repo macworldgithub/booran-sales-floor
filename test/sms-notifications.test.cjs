@@ -16,7 +16,7 @@ test('reply polling rejects stale rooftop responses and keeps read operations sc
   const { useSmsNotifications } = load('lib/use-sms-notifications.ts', { react: harness.react,
     './use-refresh-on-resume': { useRefreshOnResume() {} }, './sms-notifications': { smsNotificationsApi: {
       list: (site, page, unread, signal) => new Promise(resolve => pending.push({ site, page, unread, signal, resolve })),
-      read: async (id, site) => reads.push({ id, site }), readAll: async site => reads.push({ all: true, site }),
+      read: async (id, site) => reads.push({ id, site }), readAll: async (site, includeAlerts) => reads.push({ all: true, site, includeAlerts }),
     } } });
   let site = 'South Morang Hyundai'; const render = () => harness.render(() => useSmsNotifications(site, true));
   const feed = count => ({ data: { items: [], unreadCount: count }, pagination: { totalPages: 1 } });
@@ -24,7 +24,8 @@ test('reply polling rejects stale rooftop responses and keeps read operations sc
   poll(); render(); const old = pending.at(-1);
   site = 'South Morang Kia'; state = render(); assert.equal(state.feed, null); assert.equal(old.signal.aborted, true);
   old.resolve(feed(99)); pending.at(-1).resolve(feed(1)); await tick(); state = render(); assert.equal(state.feed.unreadCount, 1);
-  await state.read('reply'); await state.readAll(); assert.deepEqual(reads, [{ id: 'reply', site }, { all: true, site }]);
+  await state.read('reply'); await state.readAll(); await state.readAll(true);
+  assert.deepEqual(reads, [{ id: 'reply', site }, { all: true, site, includeAlerts: false }, { all: true, site, includeAlerts: true }]);
   state.setUnreadOnly(false); render(); assert.equal(pending.at(-1).unread, false);
 });
 
@@ -32,13 +33,23 @@ test('notification cards show real reply previews and open the selected conversa
   const harness = hookHarness(); t.after(() => harness.cleanup());
   const { NotificationCenterModal } = load('components/modals/NotificationCenterModal.tsx', { react: harness.react, '@/lib/use-dialog': { useDialog() { return { current: null }; } } });
   const opened = [], reply = { id: 'reply', leadId: 'customer', customer: 'Synthetic customer', dealership: 'South Morang Hyundai', body: '<script>plain reply</script>', createdAt: '2026-11-12T00:00:00Z', read: false };
-  let all = 0, unread = true;
+  let all = 0, allNotifications = 0, unread = true;
+  const reads = [];
   const props = { isOpen: true, summary: null, onClose() {}, onNavigateTab() {}, sms: { items: [reply], unreadCount: 1 },
+    managerNotes: [{ _id: 'note', title: 'Manager updated customer notes', dealership: reply.dealership, createdAt: reply.createdAt }], managerNoteTotal: 1,
+    onReadManagerNote: async id => reads.push(id), onReadReply: async id => reads.push(id), onReadAllNotifications: async () => { allNotifications++; },
     onOpenReply: async row => opened.push(row.leadId), onReadAll: async () => { all++; }, onUnreadOnlyChange: value => { unread = value; } };
   const render = () => harness.render(() => NotificationCenterModal(props));
   const text = node => Array.isArray(node) ? node.map(text).join(' ') : node?.props ? text(node.props.children) : String(node ?? '');
   let tree = render(); assert.match(text(tree), /SMS replies\s+\(1 unread\)/); assert.match(text(tree), /<script>plain reply<\/script>/);
   assert.ok(!nodes(tree).some(node => node.props?.dangerouslySetInnerHTML));
+  await nodes(tree).find(node => node.props?.['aria-label'] === 'Mark as read: Manager updated customer notes').props.onClick();
+  tree = render();
+  await nodes(tree).find(node => node.props?.['aria-label'] === 'Mark as read: SMS from Synthetic customer').props.onClick();
+  assert.deepEqual(reads, ['note', 'reply']); assert.deepEqual(opened, []);
+  tree = render();
+  await nodes(tree).find(node => node.type === 'button' && text(node) === 'Mark All as Read').props.onClick(); assert.equal(allNotifications, 1);
+  tree = render();
   await nodes(tree).find(node => node.type === 'button' && text(node).includes('Open conversation')).props.onClick();
   assert.deepEqual(opened, ['customer']); tree = render();
   await nodes(tree).find(node => node.type === 'button' && text(node) === 'Mark all SMS replies read').props.onClick(); assert.equal(all, 1);

@@ -299,7 +299,7 @@ export function Customer360Modal({
           {activeTab === 'profile' && <LostLeadReview key={`loss-${lead._id}`} lead={lead} requestOpen={requestLost} onUpdated={updated => { setRequestLost(false); onLeadUpdated?.(updated); }} />}
           {activeTab === 'profile' && user?.canAllocate && <CustomerMerge key={`merge-${lead._id}`} lead={lead} onMerged={primary => { (onLeadMerged || onLeadUpdated)?.(primary); }} />}
           {activeTab === 'profile' && <WorkflowHistory key={`history-${lead._id}`} leadId={lead._id} />}
-          {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} saleReadiness={lead.sale_readiness} />}
+          {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} saleReadiness={lead.sale_readiness} onLeadUpdated={onLeadUpdated} />}
           {activeTab === 'profile' && <div ref={messagesRef}><CustomerMessages key={lead._id} lead={lead} contactBusy={editingPhone} onBusyChange={setSendingMessage} onMessageSent={() => {
             leadApi.getLead(lead._id).then((result) => { if (result.data) onLeadUpdated?.(result.data); }).catch(() => {});
           }} /></div>}
@@ -433,10 +433,11 @@ function SaleDetailsEditor({ lead, canEdit, initialOpen, onUpdated }: { lead: Le
         <div className="space-y-0.5 text-slate-800">
           <p className="font-bold text-emerald-900">Sale &amp; Delivery Record</p>
           <p>
-            Sold date: <strong>{lead.sold_at ? melbourneDayInput(lead.sold_at) : 'Today'}</strong>
+            Sold date: <strong>{lead.sold_at ? melbourneDayInput(lead.sold_at) : 'Unavailable'}</strong>
             {lead.delivery_date ? ` · Delivered: ${melbourneDayInput(lead.delivery_date)}` : ''}
             {lead.deal_number ? ` · Deal: ${lead.deal_number}` : ''}
           </p>
+          {lead.sold_mark && <p>Marked Sold by <strong>{lead.sold_mark.name}</strong> on <time dateTime={lead.sold_mark.at}>{new Date(lead.sold_mark.at).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', dateStyle: 'medium', timeStyle: 'medium' })}</time> (Melbourne time)</p>}
         </div>
         {canEdit && (
           <button
