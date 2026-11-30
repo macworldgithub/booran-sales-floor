@@ -104,6 +104,22 @@ test('the API proxy gives merge writes more time without extending status reads'
   assert.deepEqual(deadlines, [85000, 25000]);
 });
 
+test('the API proxy gives monthly and weekly Pulse exports time to cover their full ranges', async () => {
+  const deadlines = [];
+  const proxy = load('app/api/[...path]/route.ts', {
+    fetch: async () => new Response('%PDF', { headers: { 'Content-Type': 'application/pdf' } }),
+    AbortSignal: { timeout(ms) { deadlines.push(ms); return AbortSignal.timeout(ms); } },
+    process: { env: { API_URL: 'https://backend.test/api' } },
+  });
+  const path = ['daily-traffic', 'pdf'];
+  for (const period of ['month', 'week', 'day']) {
+    const url = new URL(`https://floor.test/api/daily-traffic/pdf?period=${period}`);
+    const response = await proxy.GET(Object.assign(new Request(url), { nextUrl: url }), { params: Promise.resolve({ path }) });
+    assert.equal(response.headers.get('content-type'), 'application/pdf');
+  }
+  assert.deepEqual(deadlines, [85000, 85000, 25000]);
+});
+
 test('customer merge separates an unconfirmed save from a rejected write', async () => {
   const calls = [], events = [];
   let writeStatus = 503, checkData = null;
