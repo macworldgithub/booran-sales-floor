@@ -99,10 +99,12 @@ export function CalendarView({ appointments, onOpenBookDrive, selectedRooftop, a
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800">
                         {appt.type}
                       </span>
+                      {appt.status && appt.status !== 'Booked' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{appt.status}</span>}
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Vehicle: <strong>{appt.vehicle}</strong> · Host Consultant:{' '}
                       <strong>{appt.consultantName}</strong>
+                      {appt.dealership && appt.dealership !== selectedRooftop && <span> · {appt.dealership}</span>}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">{appt.notes}</p>
                     {appt.virtualyard?.id && (

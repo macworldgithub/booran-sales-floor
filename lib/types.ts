@@ -260,7 +260,7 @@ export interface Appointment {
   when: string;
   duration?: number;
   notes?: string;
-  status: 'Booked' | 'Completed' | 'No Show' | 'Cancelled';
+  status: 'Booked' | 'Confirmed' | 'Completed' | 'No Show' | 'Cancelled';
   createdAt?: string;
 }
 
