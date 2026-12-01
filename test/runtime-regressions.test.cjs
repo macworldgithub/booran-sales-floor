@@ -175,6 +175,12 @@ test('customer merge form checks the selected pair after an unconfirmed save', a
   assert.equal(button(render(), 'Check merge status'), undefined);
 });
 
+test('stock without imported vehicle details has a readable title', () => {
+  const { vehicleTitle } = load('lib/vehicle-status.ts');
+  assert.equal(vehicleTitle({ year: 2026, make: 'BYD', model: 'Sealion 7' }), '2026 BYD Sealion 7');
+  assert.equal(vehicleTitle({ make: '', model: '' }), 'Vehicle details unavailable');
+});
+
 test('sold stock stays unavailable and expired holds become available in the UI', () => {
   const { vehicleStatus } = load('lib/vehicle-status.ts');
   assert.deepEqual(vehicleStatus({ status: 'Sold', softHold: { held: true } }), { label: 'Sold', held: false, available: false });

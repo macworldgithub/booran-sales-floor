@@ -3,7 +3,7 @@ import { HoldingCostValue } from '@/components/customer/HoldingCost';
 import { InventoryEngagementSummary } from '@/components/customer/EngagementIndicator';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
 
-import { vehicleStatus } from '@/lib/vehicle-status';
+import { vehicleStatus, vehicleTitle } from '@/lib/vehicle-status';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Car,
@@ -51,7 +51,7 @@ export function InventoryView({
   const [sort, setSort] = useState('daysInStock:desc');
   const { data: vehicles, pagination, isLoading, error, refresh: fetchVehicles } = usePaginatedQuery(
     inventoryApi.getVehicles,
-    { page: currentPage, limit: pageSize, search: searchQuery.trim(), category: categoryFilter,
+    { page: currentPage, limit: pageSize, search: searchQuery.trim(), category: categoryFilter, status: 'all',
     agingBucket: agingFilter,
     rooftop: rooftopFilter, sortBy: sort.split(':')[0], sortOrder: sort.split(':')[1] },
     setCurrentPage,
@@ -91,7 +91,7 @@ export function InventoryView({
               booran_inventory_tracker Database
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
-              {totalUnits.toLocaleString()} Active Stock Units
+              {totalUnits.toLocaleString()} Stock Units
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-heading uppercase">
@@ -268,10 +268,10 @@ export function InventoryView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-sm">
-                        {v.year} {v.make} {v.model}
+                        {vehicleTitle(v)}
                       </p>
                       <p className="text-xs text-slate-500 truncate">
-                        {v.variant || 'Standard'} · {v.category}
+                        {[v.variant, v.category].filter(Boolean).join(' · ')}
                       </p>
                     </div>
                     <span
@@ -288,7 +288,7 @@ export function InventoryView({
                   {/* Identification */}
                   <div className="text-[11px] font-mono text-slate-500 flex items-center justify-between">
                     <span>Stock #{v.stockNumber}</span>
-                    <span className="truncate max-w-[160px]">VIN: {v.vin}</span>
+                    <span className="truncate max-w-[160px]">VIN: {v.vin || '—'}</span>
                   </div>
 
                   {/* Financial & Aging Metrics Strip */}
@@ -388,10 +388,10 @@ export function InventoryView({
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-slate-900 truncate">
-                              {v.year} {v.make} {v.model}
+                              {vehicleTitle(v)}
                             </p>
                             <p className="text-[10px] text-slate-500 truncate">
-                              {v.variant || v.colour || 'Standard'} · {v.category}
+                              {[v.variant || v.colour, v.category].filter(Boolean).join(' · ')}
                             </p>
                             <InventoryEngagementSummary summary={v.engagementSummary} />
                           </div>

@@ -1,5 +1,9 @@
 import type { Vehicle } from './types';
 
+export function vehicleTitle(vehicle: Pick<Vehicle, 'year' | 'make' | 'model'>) {
+  return [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ').trim() || 'Vehicle details unavailable';
+}
+
 export function vehicleStatus(vehicle: Vehicle, now = Date.now()) {
   // A sold/unavailable vehicle cannot become available merely because hold metadata remains.
   const stockStatus = vehicle.status || 'Unknown status';

@@ -148,6 +148,17 @@ test('inventory category and aging controls preserve the selected dealership', (
   assert.equal(query.agingBucket, '90+');
 });
 
+test('live inventory includes on-offer vehicles in the default scope and the selected BYD dealership', () => {
+  const view = mountView('components/views/InventoryView.tsx', 'InventoryView');
+  const all = view.render();
+  assert.equal(all.rooftop, 'all');
+  assert.equal(all.status, 'all');
+  view.find(node => node.type === 'select' && node.props['aria-label'] === 'Dealership').props.onChange({ target: { value: 'BYD South Morang' } });
+  const byd = view.render();
+  assert.equal(byd.rooftop, 'BYD South Morang');
+  assert.equal(byd.status, 'all');
+});
+
 test('lead and action status controls preserve rooftop and send the chosen status', () => {
   for (const [name, filename, label, expected] of [['LeadsView', 'LeadsView.tsx', 'Sold Deals', 'sold'], ['ActionItemsView', 'ActionItemsView.tsx', 'All', 'all']]) {
     const view = mountView(`components/views/${filename}`, name);

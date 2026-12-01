@@ -1,6 +1,6 @@
 'use client';
 
-import { vehicleStatus } from '@/lib/vehicle-status';
+import { vehicleStatus, vehicleTitle } from '@/lib/vehicle-status';
 import { useAuth } from '@/lib/auth';
 import { useDialog } from '@/lib/use-dialog';
 
@@ -105,14 +105,14 @@ export function VehicleDetailModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                  {vehicle.year} {vehicle.make} {vehicle.model}
+                  {vehicleTitle(vehicle)}
                 </h3>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold shrink-0">
                   #{vehicle.stockNumber}
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
-                {vehicle.variant || ''} · {vehicle.rooftopName}
+                {[vehicle.variant, vehicle.rooftopName].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>
@@ -194,15 +194,15 @@ export function VehicleDetailModal({
               </div>
               <div>
                 <span className="text-slate-400">Transmission:</span>{' '}
-                <span className="font-medium text-slate-800">{vehicle.transmission || 'Automatic'}</span>
+                <span className="font-medium text-slate-800">{vehicle.transmission || '—'}</span>
               </div>
               <div>
                 <span className="text-slate-400">Fuel:</span>{' '}
-                <span className="font-medium text-slate-800">{vehicle.fuel || 'Petrol'}</span>
+                <span className="font-medium text-slate-800">{vehicle.fuel || '—'}</span>
               </div>
               <div>
                 <span className="text-slate-400">Rego / Plate:</span>{' '}
-                <span className="font-mono font-medium text-slate-800">{vehicle.rego || 'Unregistered'}</span>
+                <span className="font-mono font-medium text-slate-800">{vehicle.rego || '—'}</span>
               </div>
             </div>
           </div>
