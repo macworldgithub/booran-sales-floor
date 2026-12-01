@@ -1,5 +1,5 @@
 'use client';
-import { canOpenTab } from '@/lib/navigation';
+import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
 import type { AuthUser } from '@/lib/auth';
 
 import React from 'react';
@@ -8,6 +8,7 @@ import {
   Users,
   Car,
   Calendar,
+  Truck,
   Menu,
 } from 'lucide-react';
 
@@ -33,6 +34,7 @@ export function BottomNav({
   actionItemsCount = 1022,
 }: BottomNavProps) {
   const tabs = [
+    ...(isDepartmentRole(role) ? [{ id: 'deliveries', label: 'Deliveries', icon: Truck }] : []),
     {
       id: 'today',
       label: 'Today',

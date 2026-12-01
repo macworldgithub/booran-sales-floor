@@ -15,7 +15,7 @@ test('Sidebar renames Leads Centre to Customer 360 and uses newLeadsCount for no
   const { Sidebar } = load('components/layout/Sidebar.tsx', {
     react: harness.react,
     '@/lib/auth': { useAuth: () => ({ user: { role: 'admin', site: 'South Morang Hyundai' } }) },
-    '@/lib/navigation': { canOpenTab: () => true },
+    '@/lib/navigation': { canOpenTab: () => true, isDepartmentRole: () => false },
     '@/components/ui/BooranLogo': { BooranLogo: () => null },
     '@/components/ui/RooftopOptions': { RooftopOptions: () => null },
   });

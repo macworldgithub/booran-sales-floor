@@ -16,7 +16,7 @@ interface CalendarViewProps {
   onClearStaff?: () => void;
   selectedRooftop: string;
   appointments: Appointment[];
-  onOpenBookDrive: () => void;
+  onOpenBookDrive?: () => void;
 }
 
 export function CalendarView({ appointments, onOpenBookDrive, selectedRooftop, assignedStaff, onClearStaff }: CalendarViewProps) {
@@ -47,16 +47,16 @@ export function CalendarView({ appointments, onOpenBookDrive, selectedRooftop, a
           </p>
         </div>
 
-        <button
+        {onOpenBookDrive && <button
           onClick={onOpenBookDrive}
           className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center gap-2 cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>+ Schedule Drive / Visit</span>
-        </button>
+        </button>}
       </div>
 
-      <VirtualYardCsvUpload rooftop={selectedRooftop} />
+      {onOpenBookDrive && <VirtualYardCsvUpload rooftop={selectedRooftop} />}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
         {assignedStaff && <button type="button" onClick={() => { onClearStaff?.(); setPage(1); }} className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
           {assignedStaff.name} · Clear salesperson filter
@@ -81,7 +81,7 @@ export function CalendarView({ appointments, onOpenBookDrive, selectedRooftop, a
         <div className="space-y-3">
           {filteredAppointments.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              No appointments scheduled. Click &quot;+ Schedule Drive / Visit&quot; above to book.
+              No appointments scheduled.{onOpenBookDrive && ' Click “+ Schedule Drive / Visit” above to book.'}
             </div>
           ) : (
             filteredAppointments.map((appt) => (

@@ -1,4 +1,5 @@
 'use client';
+import { isDepartmentRole } from '@/lib/navigation';
 
 import { BooranLogo } from '@/components/ui/BooranLogo';
 import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
@@ -129,7 +130,7 @@ export function Header({
         <BooranLogo className="hidden w-28 shrink-0 sm:inline-flex lg:hidden" sizes="112px" />
 
         {/* Global Omni-Search Bar */}
-        <div ref={searchRef} className="relative flex-1 min-w-0 max-w-[200px] xs:max-w-xs sm:max-w-sm lg:w-96">
+        {!isDepartmentRole(role) && <div ref={searchRef} className="relative flex-1 min-w-0 max-w-[200px] xs:max-w-xs sm:max-w-sm lg:w-96">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0" />
             <input
@@ -249,7 +250,7 @@ export function Header({
               )}
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Right Controls: Role, Live Status, Add Lead, Profile */}

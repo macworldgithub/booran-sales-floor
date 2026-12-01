@@ -4,11 +4,12 @@ import { useSmsNotifications } from '@/lib/use-sms-notifications';
 import { useTradeInAlerts } from '@/lib/use-trade-in-alerts';
 import { useManagerNoteAlerts } from '@/lib/use-manager-note-alerts';
 import { localDate, localDayRange } from '@/lib/dates';
-import { canOpenTab } from '@/lib/navigation';
+import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
 import { DailyOversight } from '@/components/views/DailyOversight';
 import { MySalesDay, TeamActivity } from '@/components/views/SalesWorkspace';
 import { AppraisalCentre } from '@/components/views/AppraisalCentre';
 import { PulseDashboard, DeliveryCentre } from '@/components/views/SalesOperations';
+import { DepartmentDeliveries } from '@/components/views/DepartmentDeliveries';
 import { DealerPrincipalDashboard } from '@/components/dp/DealerPrincipalDashboard';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -48,15 +49,18 @@ function BooranSalesFloorApp() {
   const { user, locationsError, reloadLocations } = useAuth();
   const role = user?.role || 'sales_consultant';
   const salesOnly = role === 'sales_consultant';
+  const departmentRole = isDepartmentRole(role) ? role : null;
+  const fallbackTab = departmentRole ? 'deliveries' : 'today';
+  const showNotifications = Boolean(user) && !departmentRole && role !== 'contractor';
 
   // Navigation & Scope
   const [managerAnalytics, setManagerAnalytics] = useState(false);
   const [managerInventory, setManagerInventory] = useState(false);
   const [requestedTab, updateActiveTab] = useState<string>('today');
-  const activeTab = canOpenTab(requestedTab, role) ? requestedTab : 'today';
+  const activeTab = canOpenTab(requestedTab, role) ? requestedTab : fallbackTab;
   const [teamMember, setTeamMember] = useState<{ id: string; name: string } | null>(null);
   const setActiveTab = (tab: string, member?: { id: string; name: string }) => {
-    const next = canOpenTab(tab, role) ? tab : 'today';
+    const next = canOpenTab(tab, role) ? tab : fallbackTab;
     updateActiveTab(next);
     setTeamMember(member ?? null);
     const url = new URL(window.location.href);
@@ -66,17 +70,17 @@ function BooranSalesFloorApp() {
   };
   useEffect(() => {
     const sync = () => {
-      const tab = new URL(window.location.href).searchParams.get('tab') || (role === 'dealer_principal' ? 'dp' : 'today');
-      updateActiveTab(canOpenTab(tab, role) ? tab : 'today');
+      const tab = new URL(window.location.href).searchParams.get('tab') || (role === 'dealer_principal' ? 'dp' : fallbackTab);
+      updateActiveTab(canOpenTab(tab, role) ? tab : fallbackTab);
       setTeamMember(null);
     };
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [role]);
+  }, [role, fallbackTab]);
   const [selectedRooftop, updateSelectedRooftop] = useState<string>('All Locations');
-  const smsReplies = useSmsNotifications(selectedRooftop, Boolean(user) && role !== 'contractor');
-  const managerNotes = useManagerNoteAlerts(selectedRooftop, user && role !== 'contractor' ? user.id : '');
+  const smsReplies = useSmsNotifications(selectedRooftop, showNotifications);
+  const managerNotes = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '');
   const tradeAlerts = useTradeInAlerts(selectedRooftop, Boolean(user) && ['super_admin','manager','dealer_principal','general_manager','sales_manager'].includes(role));
   const [today, setToday] = useState(localDate);
   useEffect(() => {
@@ -148,6 +152,10 @@ function BooranSalesFloorApp() {
 
   // Fetch initial telemetry
   const loadInitialData = useCallback(async () => {
+    if (departmentRole) {
+      setIsInitialLoading(false);
+      return;
+    }
     const version = ++loadVersion.current;
     try {
       const [leadsRes, vehiclesRes, actionsRes, apptsRes, summaryRes] = await Promise.all([
@@ -181,7 +189,7 @@ function BooranSalesFloorApp() {
     } finally {
       if (version === loadVersion.current) setIsInitialLoading(false);
     }
-  }, [salesOnly, selectedRooftop, today]);
+  }, [departmentRole, salesOnly, selectedRooftop, today]);
 
   useRefreshOnResume(loadInitialData);
 
@@ -241,11 +249,11 @@ function BooranSalesFloorApp() {
           unreadSmsReplies={smsReplies.feed?.unreadCount || 0}
           role={role}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
-          onOpenNotifications={role === 'contractor' ? undefined : () => { ++notificationVersion.current; smsReplies.refresh(); managerNotes.refresh(); setIsNotificationsOpen(true); }}
+          onOpenNotifications={showNotifications ? () => { ++notificationVersion.current; smsReplies.refresh(); managerNotes.refresh(); setIsNotificationsOpen(true); } : undefined}
           onSelectLead={(l) => setSelectedLead(l)}
           onSelectVehicle={(v) => setSelectedVehicle(v)}
           onSelectAction={(item) => { setActionTarget((previous) => ({ search: item.stockNumber || item.vehicleTitle || '', status: item.status, version: previous.version + 1 })); setActiveTab('action-items'); }}
-          onOpenAddProspect={() => setIsAddProspectOpen(true)}
+          onOpenAddProspect={departmentRole ? undefined : () => setIsAddProspectOpen(true)}
         />
 
         {/* View Container */}
@@ -322,7 +330,7 @@ function BooranSalesFloorApp() {
               appointments={appointments}
               assignedStaff={user?.canAllocate ? teamMember : null}
               onClearStaff={() => setTeamMember(null)}
-              onOpenBookDrive={() => {
+              onOpenBookDrive={departmentRole ? undefined : () => {
                 setBookDriveLead(null);
                 setIsBookDriveOpen(true);
               }}
@@ -336,7 +344,9 @@ function BooranSalesFloorApp() {
           {activeTab === 'appraisals' && <AppraisalCentre key={selectedRooftop} rooftop={selectedRooftop} />}
           {activeTab === 'pulse' && <PulseDashboard key={selectedRooftop} rooftop={selectedRooftop} onOpenLead={setSelectedLead} onOpenSms={lead=>{setReplyLeadId(lead._id);setSelectedLead(lead);}} onBookAppointment={lead=>{setBookDriveLead(lead);setIsBookDriveOpen(true);}} />}
           {activeTab === 'dp' && <DealerPrincipalDashboard rooftop={selectedRooftop} onRooftopChange={setSelectedRooftop} onOpenLead={setSelectedLead} onOpenVehicle={setSelectedVehicle}/>}
-          {activeTab === 'deliveries' && <DeliveryCentre key={selectedRooftop} rooftop={selectedRooftop} />}
+          {activeTab === 'deliveries' && (departmentRole
+            ? <DepartmentDeliveries key={selectedRooftop} rooftop={selectedRooftop} role={departmentRole} />
+            : <DeliveryCentre key={selectedRooftop} rooftop={selectedRooftop} />)}
           {activeTab === 'feed-logs' && user?.role === 'super_admin' && <FeedLogsView />}
         </main>
       </div>

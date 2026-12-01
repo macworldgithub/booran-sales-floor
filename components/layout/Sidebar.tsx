@@ -1,5 +1,5 @@
 'use client';
-import { canOpenTab } from '@/lib/navigation';
+import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
 import { BooranLogo } from '@/components/ui/BooranLogo';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
 
@@ -64,6 +64,7 @@ export function Sidebar({
       source: 'booran_inventory',
     },
     { id: 'calendar', label: 'Showroom Floor', icon: Calendar },
+    ...(isDepartmentRole(role) ? [{ id: 'deliveries', label: 'Delivery Centre', icon: Car }] : []),
     { id: 'appraisals', label: 'Appraisals & Wholesale', icon: FileText },
   ];
 

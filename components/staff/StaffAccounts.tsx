@@ -6,6 +6,7 @@ import { staffAdminApi, type StaffAccess, type StaffAccount, type StaffDirectory
 const roleLabels: Record<StaffRole, string> = {
   dealer_principal: 'Dealer principal', general_manager: 'General manager', sales_manager: 'Sales manager',
   manager: 'Manager', sales_consultant: 'Sales consultant', contractor: 'Contractor',
+  admin: 'Dealership admin', finance: 'Finance', aftermarket: 'Aftermarket', fleet: 'Fleet',
 };
 const emptyAccess: StaffAccess = { role: 'sales_consultant', site: '', allowedSites: [], viewCost: false };
 const field = 'mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -18,6 +19,9 @@ export function StaffAccounts() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [useSetupCode, setUseSetupCode] = useState(false);
+  const [setupCode, setSetupCode] = useState('');
+  const [activationLink, setActivationLink] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -38,6 +42,9 @@ export function StaffAccounts() {
     setName('');
     setEmail('');
     setPassword('');
+    setUseSetupCode(false);
+    setSetupCode('');
+    setActivationLink('');
     setError('');
     setNotice('');
   }
@@ -56,9 +63,11 @@ export function StaffAccounts() {
     setNotice('');
     try {
       const payload = { ...access, allowedSites: selectedSites };
-      const result = editing
-        ? await staffAdminApi.update(editing.id, payload)
-        : await staffAdminApi.create({ ...payload, name, email, password });
+      const renewing = editing && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'renew';
+      const result = renewing
+        ? await staffAdminApi.renewActivation(editing.id, setupCode)
+        : editing ? await staffAdminApi.update(editing.id, payload)
+          : await staffAdminApi.create({ ...payload, name, email, ...(useSetupCode ? { setupCode } : { password }) });
       if (!result.data) throw new Error('The server did not return the saved account.');
       const account = result.data;
       setDirectory(previous => previous && {
@@ -66,7 +75,10 @@ export function StaffAccounts() {
         accounts: [...previous.accounts.filter(value => value.id !== account.id), account].sort((a, b) => a.name.localeCompare(b.name)),
       });
       selectAccount(account);
-      setNotice(editing ? 'Staff access updated.' : 'Staff account created.');
+      if ('activationToken' in account && typeof account.activationToken === 'string') {
+        setActivationLink(`${window.location.origin}/#activate=${account.activationToken}`);
+      }
+      setNotice(renewing ? 'Setup link renewed.' : editing ? 'Staff access updated.' : 'Staff account created.');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Unable to save the staff account.');
     } finally {
@@ -94,7 +106,7 @@ export function StaffAccounts() {
                 className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50 aria-pressed:bg-slate-100">
                 <span className="block break-words text-sm font-semibold text-slate-900">{account.name}</span>
                 <span className="block break-words text-xs text-slate-600">{account.email}</span>
-                <span className="mt-1 block text-xs text-slate-500">{roleLabels[account.role]} · {account.site}{account.active ? '' : ' · Inactive'}</span>
+                <span className="mt-1 block text-xs text-slate-500">{roleLabels[account.role]} · {account.site}{account.active ? '' : account.activationExpiresAt ? ' · Awaiting activation' : ' · Inactive'}</span>
               </button>
             </li>)}
           </ul>
@@ -106,10 +118,18 @@ export function StaffAccounts() {
             {!editing && <>
               <label className="block text-sm font-medium">Full name<input className={field} value={name} maxLength={200} onChange={event => setName(event.target.value)} required /></label>
               <label className="block text-sm font-medium">Email<input className={field} type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} required /></label>
-              <label className="block text-sm font-medium">Password<input className={field} type="password" value={password} minLength={12} maxLength={256} autoComplete="new-password" onChange={event => setPassword(event.target.value)} required />
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useSetupCode} onChange={event => setUseSetupCode(event.target.checked)} />Use a setup code and private link</label>
+              {!useSetupCode && <label className="block text-sm font-medium">Password<input className={field} type="password" value={password} minLength={12} maxLength={256} autoComplete="new-password" onChange={event => setPassword(event.target.value)} required />
                 <span className="mt-1 block text-xs text-slate-500">Use at least 12 characters.</span>
-              </label>
+              </label>}
             </>}
+            {activationLink && <label className="block text-sm font-medium">Private setup link
+              <input className={field} value={activationLink} readOnly onFocus={event => event.target.select()} />
+              <span className="mt-1 block text-xs text-slate-500">Copy this single-use link and share it privately with this staff member. The link expires after seven days.</span>
+            </label>}
+            {(!editing && useSetupCode || editing?.activationExpiresAt && !editing.active) && <label className="block text-sm font-medium">{editing ? 'New setup code' : 'Six-digit setup code'}
+              <input className={field} type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" value={setupCode} onChange={event => setSetupCode(event.target.value)} required={!editing} />
+            </label>}
             <label className="block text-sm font-medium">Role
               <select className={field} value={access.role} onChange={event => setAccess({ ...access, role: event.target.value as StaffRole, viewCost: false })}>
                 {directory.roles.map(role => <option key={role} value={role}>{roleLabels[role]}</option>)}
@@ -135,6 +155,7 @@ export function StaffAccounts() {
             <button type="submit" disabled={!selectedSites.includes(access.site)} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {saving ? 'Saving…' : editing ? 'Save access' : 'Create account'}
             </button>
+            {editing?.activationExpiresAt && !editing.active && <button type="submit" value="renew" disabled={!/^[0-9]{6}$/.test(setupCode)} className="ml-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">Renew setup link</button>}
           </fieldset>
         </form>
       </div>}

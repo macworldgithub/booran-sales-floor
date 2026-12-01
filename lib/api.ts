@@ -116,6 +116,8 @@ export const authApi = {
     });
     return res;
   },
+  activate: (token: string, code: string, password: string) =>
+    fetchApi('/auth/activate', { method: 'POST', body: JSON.stringify({ token, code, password }) }),
   me: (options?: RequestInit) => fetchApi<any>('/auth/me', options),
   logout: () => fetchApi('/auth/logout', { method: 'POST' }),
 };
@@ -274,16 +276,30 @@ export const staffApi = {
 
 export type StaffRole = Exclude<import('./auth').AuthUser['role'], 'super_admin'>;
 export type StaffAccess = { role: StaffRole; site: string; allowedSites: string[]; viewCost: boolean };
-export type StaffAccount = StaffAccess & { id: string; name: string; email: string; active: boolean };
+export type StaffAccount = StaffAccess & { id: string; name: string; email: string; active: boolean; activationExpiresAt?: string };
 export type StaffDirectory = { accounts: StaffAccount[]; sites: string[]; roles: StaffRole[] };
+type StaffCredential = { password: string; setupCode?: never } | { setupCode: string; password?: never };
+type StaffCreation = StaffAccount & { activationToken?: string };
 
 export const staffAdminApi = {
   list: (signal: AbortSignal) => fetchApi<StaffDirectory>('/admin/staff', { signal }),
-  create: (data: StaffAccess & { name: string; email: string; password: string }) =>
-    fetchApi<StaffAccount>('/admin/staff', { method: 'POST', body: JSON.stringify(data) }),
+  create: (data: StaffAccess & { name: string; email: string } & StaffCredential) =>
+    fetchApi<StaffCreation>('/admin/staff', { method: 'POST', body: JSON.stringify(data) }),
+  renewActivation: (id: string, setupCode: string) =>
+    fetchApi<StaffCreation>(`/admin/staff/${encodeURIComponent(id)}/activation`, { method: 'POST', body: JSON.stringify({ setupCode }) }),
   update: (id: string, data: StaffAccess) =>
     fetchApi<StaffAccount>(`/admin/staff/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
 };
+
+export type DepartmentDelivery = {
+  id: string; dealership: string; stockNumber?: string; dealNumber?: string; status?: string; deliveryDate?: string;
+  repairOrder?: string; customer?: string; financeApproval?: string; fleetCompany?: string; jobs?: string[];
+};
+
+export function getDepartmentDeliveries(params: Record<string, string | number>, options?: RequestInit) {
+  const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]));
+  return fetchApi<DepartmentDelivery[]>(`/department/deliveries?${query}`, options);
+}
 
 export interface TeamActivityMember {
   id: string;
