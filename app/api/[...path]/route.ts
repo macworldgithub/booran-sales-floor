@@ -25,6 +25,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const archiveDownload = ['GET', 'HEAD'].includes(request.method) && path.length === 5 && path[0] === 'iappraise' && path[1] === 'archive' && path[3] === 'media';
     const virtualyardCsv = request.method === 'POST' && path[0] === 'integrations' && path[1] === 'virtualyard' && path[2] === 'csv';
     const customerMerge = request.method === 'POST' && path.length === 3 && path[0] === 'leads' && path[2] === 'merge';
+    const dealerSocketDms = request.method === 'POST' && path[0] === 'leads' && path[2] === 'dealersocket-dms' &&
+      (path.length === 3 || path.length === 4 && path[3] === 'check');
     const pdfDownload = ['GET', 'HEAD'].includes(request.method) && path.length === 2 && path[0] === 'daily-traffic' && path[1] === 'pdf';
     const pulsePeriod = url.searchParams.get('period');
     const periodPulseDownload = pdfDownload && (pulsePeriod === 'week' || pulsePeriod === 'month');
@@ -67,7 +69,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || quoteCreate || customerMerge || periodPulseDownload ? 85000 : 25000),
+      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || quoteCreate || customerMerge || dealerSocketDms || periodPulseDownload ? 85000 : 25000),
       cache: 'no-store',
       redirect: 'error',
     });

@@ -38,6 +38,7 @@ test('Customer360Modal renders Profile/History/Business tabs cleanly and switche
     '@/components/customer/LeadFollowUp': { LeadFollowUp: noop },
     '@/components/customer/WorkflowHistory': { WorkflowHistory: noop },
     '@/components/customer/DealWorkflowActions': { DealWorkflowActions: noop },
+    '@/components/customer/DealerSocketDms': { DealerSocketDms: noop },
     '@/components/customer/ConnexLeadActions': { ConnexLeadActions: noop },
     '@/components/customer/CustomerConsent': { CustomerConsent: noop },
     '@/components/customer/CustomerActivityFeed': { CustomerActivityFeed: noop },

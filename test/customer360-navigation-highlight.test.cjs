@@ -154,6 +154,7 @@ test('Customer360Modal uses unique React keys across all direct sibling sections
     '@/components/customer/LeadFollowUp': { LeadFollowUp: noop },
     '@/components/customer/WorkflowHistory': { WorkflowHistory: noop },
     '@/components/customer/DealWorkflowActions': { DealWorkflowActions: noop },
+    '@/components/customer/DealerSocketDms': { DealerSocketDms: noop },
     '@/components/customer/ConnexLeadActions': { ConnexLeadActions: noop },
     '@/components/customer/CustomerConsent': { CustomerConsent: noop },
     '@/components/customer/CustomerActivityFeed': { CustomerActivityFeed: noop },

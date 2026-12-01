@@ -32,6 +32,7 @@ import { LostLeadReview } from '@/components/customer/LostLeadReview';
 import { LeadFollowUp } from '@/components/customer/LeadFollowUp';
 import { WorkflowHistory } from '@/components/customer/WorkflowHistory';
 import { DealWorkflowActions } from '@/components/customer/DealWorkflowActions';
+import { DealerSocketDms } from '@/components/customer/DealerSocketDms';
 import { ConnexLeadActions } from '@/components/customer/ConnexLeadActions';
 import { CustomerConsent } from '@/components/customer/CustomerConsent';
 import { CustomerActivityFeed } from '@/components/customer/CustomerActivityFeed';
@@ -304,6 +305,8 @@ export function Customer360Modal({
             setTimeout(() => setToastMessage(null), 3000);
           }} />}
           {activeTab === 'profile' && <WorkflowHistory key={`history-${lead._id}`} leadId={lead._id} />}
+          {activeTab === 'profile' && lead.dealer_socket_dms && (user?.canAllocate || user?.role === 'sales_consultant' && !user.allocationOnly && user.id === lead.owner_id) &&
+            <DealerSocketDms key={`dms-${lead._id}`} leadId={lead._id} />}
           {activeTab === 'profile' && <DealWorkflowActions key={`deal-actions-${lead._id}`} leadId={lead._id} rooftop={lead.dealership} saleReadiness={lead.sale_readiness} onLeadUpdated={onLeadUpdated} />}
           {activeTab === 'profile' && <div ref={messagesRef}><CustomerMessages key={lead._id} lead={lead} contactBusy={editingPhone} onBusyChange={setSendingMessage} onMessageSent={() => {
             leadApi.getLead(lead._id).then((result) => { if (result.data) onLeadUpdated?.(result.data); }).catch(() => {});
