@@ -9,7 +9,7 @@ export type TrafficData={date:string;today:string;timezone:string;computedAt:str
 export type TrafficAction={id:string;leadId?:string;kind:'customer'|'task'|'sale'|'loss';name?:string;customer?:string;title?:string;missing:string[];ownerId?:string;due_at?:string;createdAt?:string;at?:string};
 export type DiaryItem={id:string;leadId:string;memberId:string;kind:'task'|'appointment'|'followup'|'new_lead';customer:string;title:string;notes?:string;dueAt:string;originalDueAt:string;diaryDate:string;status:string;complete:boolean;carriedForward:boolean;overdue:boolean};
 export type TrafficQueueRow={lead:Lead;ageMinutes:number|null;dueAt:string|null};
-export type TrafficCustomer={id:string;name:string;dealership:string;ownerId:string|null;ownerName:string;createdToday:boolean;allocatedToday:boolean;coverage:{customersUpdated:boolean;videosAdded:boolean;videosSent:boolean;nextActionsSet:boolean};fullyCovered:boolean;followUpDue:string|null};
+export type TrafficCustomer={id:string;name:string;dealership:string;ownerId:string|null;ownerName:string;createdToday:boolean;allocatedToday:boolean;rolloverAt?:string;coverage:{customersUpdated:boolean;videosAdded:boolean;videosSent:boolean;nextActionsSet:boolean};fullyCovered:boolean;followUpDue:string|null};
 export const trafficColumns:[TrafficMetric,string][]=[['diaryItems','Diary Items'],['nextActionsSet','Next Action Set'],['lost','Lost'],['sales','Sold']];
 export const missingActionLabels:Record<string,string>={customersUpdated:'Update customer',videosAdded:'Add a video',videosSent:'Send a video',nextActionsSet:'Schedule follow-up',tasksCompleted:'Complete task'};
 const query=(params:Record<string,string|number>)=>new URLSearchParams(Object.entries(params).map(([key,value])=>[key,String(value)])).toString();
