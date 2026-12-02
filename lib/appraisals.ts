@@ -5,6 +5,7 @@ export type Offer = { id: string; partner_id: string; name: string; company?: st
 export type Appraisal = {
   _id: string; lead_id: string; dealership: string; rego: string; vin: string; make: string; model: string; year?: number;
   notes: string; odometer?: number; workflow_status?: string; revision?: number; createdAt: string;
+  source?: string; external_submission_id?: string;
   variant?: string; colour?: string; transmission?: string; fuel?: string;
   riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
   registration?: { status?: string; expiryDate?: string };

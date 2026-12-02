@@ -70,7 +70,7 @@ function AppraisalList({ rooftop, manager, openId }: { rooftop: string; manager:
     <section className={card}>
       {detailError && <p role="alert" className="text-red-700">{detailError}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">Search rego, VIN or vehicle<input value={search} className={field} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>
+        <label className="text-sm">Search rego, VIN, vehicle or form ID<input value={search} className={field} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>
         <label className="text-sm">Stage<select value={stage} className={field} onChange={e => { setStage(e.target.value); setPage(1); }}><option value="">All stages</option>{stages.map(value => <option key={value} value={value}>{label(value)}</option>)}</select></label>
       </div>
       <QueryStatus error={rows.error} isLoading={rows.isLoading} onRetry={rows.refresh} />
@@ -78,6 +78,7 @@ function AppraisalList({ rooftop, manager, openId }: { rooftop: string; manager:
       <div className="grid gap-3 md:grid-cols-2">{rows.data.map(row => <button key={row._id} type="button" onClick={() => setSelected(row)} className="rounded-lg border p-3 text-left hover:bg-slate-50">
         <strong>{row.rego || row.vin} · {[row.year, row.make, row.model].filter(Boolean).join(' ')}</strong>
         <span className="block text-sm text-slate-600">{row.dealership} · {label(row.workflow_status || 'ready')}</span>
+        {row.source === 'website_appraisal' && <span className="block text-sm text-slate-600">Website form · {row.external_submission_id}</span>}
         {row.valuation && <span className="block text-sm">Customer valuation {money(row.valuation.amount_cents)} · {row.valuation.valued_by_name}</span>}
       </button>)}</div>
       <Pagination currentPage={page} totalPages={rows.pagination.totalPages} totalItems={rows.pagination.total} pageSize={20} onPageChange={setPage} itemName="appraisals" />
@@ -113,6 +114,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   return <section className={card} aria-label="Appraisal detail">
     <div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-bold">{row.rego || row.vin} · {row.make} {row.model}</h2><button type="button" onClick={onClose}>Close appraisal</button></div>
     <p className="text-sm text-slate-600">{row.dealership} · VIN {row.vin || 'not recorded'} · {row.odometer?.toLocaleString() ?? '—'} km</p>
+    {row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
     {row.submitted_for_valuation_at && <>
       <p className="text-sm">{[row.year, row.variant, row.colour, row.transmission, row.fuel].filter(Boolean).join(' · ')}</p>
       <p className="text-sm">WOVR {row.riskFlags ? (row.riskFlags.isWrittenOff ? 'write-off recorded' : 'no write-off returned') : 'not checked'} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
