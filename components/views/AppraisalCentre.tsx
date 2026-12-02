@@ -53,11 +53,11 @@ function AppraisalList({ rooftop, manager, openId }: { rooftop: string; manager:
   useEffect(() => {
     if (!openId) return;
     const controller = new AbortController();
-    fetchApi<Appraisal>('/appraisals/' + encodeURIComponent(openId) + '?rooftop=' + encodeURIComponent(rooftop), { signal: controller.signal })
+    fetchApi<Appraisal>('/appraisals/' + encodeURIComponent(openId), { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setSelected(result.data || null); })
       .catch(reason => { if (!controller.signal.aborted) setDetailError(reason.message); });
     return () => controller.abort();
-  }, [openId,rooftop]);
+  }, [openId]);
   const rows = usePaginatedQuery(appraisalApi.list, { rooftop, page, limit: 20, search, ...(stage ? { stage } : {}) }, setPage);
   return <>
     <section className={card}>
