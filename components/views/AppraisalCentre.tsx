@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { fetchApi, leadApi } from '@/lib/api';
-import { appraisalApi, Appraisal, Archive, Partner, stages, saveJson, uploadInspection } from '@/lib/appraisals';
+import { appraisalApi, Appraisal, Archive, Partner, stages, saveJson, uploadInspection, ppsrOutcome, wovrOutcome } from '@/lib/appraisals';
 import { Lead } from '@/lib/types';
 import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { Pagination } from '@/components/ui/Pagination';
@@ -39,9 +39,13 @@ export function AppraisalCentre({ rooftop }: { rooftop: string }) {
       <h1 className="text-2xl font-extrabold text-slate-900">Booran Appraisals</h1>
       <p className="text-sm text-slate-600">Vehicle inspections, trade valuations and your dealer network.</p>
       <nav aria-label="Appraisal workspace" className="flex flex-wrap gap-2">
-        {['appraisals', 'new trade-in', 'vehicle buying', 'new inspection', 'partners', ...(manager ? ['legacy archive'] : [])].map(value => <button key={value} type="button" aria-pressed={tab === value}
-          className={tab === value ? button : 'rounded-lg border px-3 py-2 text-sm'} onClick={() => setTab(value)}>{value === 'new trade-in' ? 'New Trade-In' : value[0].toUpperCase() + value.slice(1)}</button>)}
+        {['appraisals', 'vehicle buying', 'new inspection', 'partners', ...(manager ? ['legacy archive'] : [])].map(value => <button key={value} type="button" aria-pressed={tab === value}
+          className={tab === value ? button : 'rounded-lg border px-3 py-2 text-sm'} onClick={() => setTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
       </nav>
+      <button type="button" aria-pressed={tab === 'new trade-in'} onClick={() => setTab('new trade-in')}
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-800 px-5 py-3 text-base font-bold text-white hover:bg-blue-900 aria-pressed:ring-2 aria-pressed:ring-blue-400 aria-pressed:ring-offset-2 sm:w-auto">
+        <span aria-hidden="true" className="text-xl leading-none">+</span> New Trade-In
+      </button>
     </section>
     {tab === 'appraisals' && <AppraisalList key={rooftop} rooftop={rooftop} manager={!!manager} openId={openAppraisal} />}
     {tab === 'vehicle buying' && <TradeInWorkspace key={rooftop} rooftop={rooftop} manager={!!manager} onShowAppraisal={id => { setOpenAppraisal(id); setTab('appraisals'); }} />}
@@ -117,7 +121,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
     {row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
     {row.submitted_for_valuation_at && <>
       <p className="text-sm">{[row.year, row.variant, row.colour, row.transmission, row.fuel].filter(Boolean).join(' · ')}</p>
-      <p className="text-sm">WOVR {row.riskFlags ? (row.riskFlags.isWrittenOff ? 'write-off recorded' : 'no write-off returned') : 'not checked'} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
+      <p className="text-sm">WOVR · {wovrOutcome(row.wovr_status, row.riskFlags)} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
       <div className="rounded border p-3 text-sm"><h3 className="font-semibold">AI condition summary</h3><p className="whitespace-pre-line">{row.ai_summary || 'AI analysis unavailable.'}</p></div>
     </>}
     {row.valuation && <p className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Customer valuation {money(row.valuation.amount_cents)}</strong><br />Valued by {row.valuation.valued_by_name} · {new Date(row.valuation.valued_at).toLocaleString('en-AU')}{manager && row.valuation.gross_amount_cents !== undefined && <span className="block">Gross {money(row.valuation.gross_amount_cents)} · Buffer {money(row.valuation.buffer_cents || 0)}</span>}</p>}
@@ -143,7 +147,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
         setRow({ ...row, ppsr: result.data }); if (result.data?.status === 'error') throw new Error(result.data.error || 'PPSR unavailable.');
       })}>Request PPSR</button>
     </div>
-    <p className="text-sm">PPSR: {row.ppsr?.status || 'not checked'} {row.ppsr?.reference}</p>
+    <p className="text-sm">PPSR · {ppsrOutcome(row.ppsr)} {row.ppsr?.reference}</p>
     <div className="grid gap-3 sm:grid-cols-2">{row.inspection?.map(section => <div key={section.section} className="rounded-lg bg-slate-50 p-3 text-sm">
       <h3 className="font-semibold capitalize">{section.section} · {section.condition}</h3><p>{section.notes}</p>
       <div className="flex flex-wrap gap-2">{section.photos.map(photo => <a key={photo.id} href={`/api/leads/${encodeURIComponent(row.lead_id)}/media/${encodeURIComponent(photo.id)}/content`} target="_blank" rel="noreferrer"><img className="h-28 w-36 rounded object-cover" alt={`${section.section} inspection`} src={`/api/leads/${encodeURIComponent(row.lead_id)}/media/${encodeURIComponent(photo.id)}/content`} /></a>)}</div>

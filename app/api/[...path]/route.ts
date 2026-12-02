@@ -32,6 +32,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const periodPulseDownload = pdfDownload && (pulsePeriod === 'week' || pulsePeriod === 'month');
     const csvUpload = virtualyardCsv && path.length === 3 && request.headers.get('content-type') === 'text/csv';
     const quoteCreate = request.method === 'POST' && path.length === 4 && path[0] === 'inventory' && path[1] === 'vehicles' && path[3] === 'quotes';
+    const tradeLookup = request.method === 'POST' && path.length === 2 && path[0] === 'appraisals' && path[1] === 'vehicle-lookup';
     const quotePdf = path.length === 3 && path[0] === 'quotes' && path[2] === 'pdf';
     const quotePhoto = path.length === 5 && path[0] === 'quotes' && path[2] === 'photos';
     const headers = new Headers({ 'Content-Type': binaryUpload ? 'application/octet-stream' : csvUpload ? 'text/csv' : 'application/json' });
@@ -69,7 +70,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || quoteCreate || customerMerge || dealerSocketDms || periodPulseDownload ? 85000 : 25000),
+      signal: AbortSignal.timeout(binaryUpload || archiveDownload || virtualyardCsv || quoteCreate || customerMerge || dealerSocketDms || periodPulseDownload ? 85000 : tradeLookup ? 45000 : 25000),
       cache: 'no-store',
       redirect: 'error',
     });

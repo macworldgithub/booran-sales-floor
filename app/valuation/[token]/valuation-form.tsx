@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { quoteCents } from '@/lib/vehicle-quotes';
-import type { Appraisal } from '@/lib/appraisals';
+import { ppsrOutcome, wovrOutcome, type Appraisal } from '@/lib/appraisals';
 
 type Valuation = Pick<Appraisal, 'dealership' | 'rego' | 'vin' | 'year' | 'make' | 'model' | 'variant' | 'colour'
-  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'ppsr' | 'ai_summary' | 'notes' | 'inspection'> & { submitted: boolean };
+  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'wovr_status' | 'ppsr' | 'ai_summary' | 'notes' | 'inspection'> & { submitted: boolean };
 const labels: Record<string, string> = { front: 'Front three-quarter', left: 'Left side', right: 'Right side', rear: 'Rear', interior: 'Interior', odometer: 'Odometer', damage: 'Damage close-up', tyres: 'Tyres' };
 
 export function ValuationForm({ token }: { token: string }) {
@@ -47,8 +47,8 @@ export function ValuationForm({ token }: { token: string }) {
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{[
           ['Registration', valuation.rego], ['VIN', valuation.vin], ['Variant', valuation.variant], ['Colour', valuation.colour],
           ['Transmission', valuation.transmission], ['Fuel', valuation.fuel], ['Odometer', valuation.odometer == null ? '' : `${valuation.odometer.toLocaleString('en-AU')} km`],
-          ['Registration status', valuation.registration?.status], ['PPSR', valuation.ppsr?.status === 'error' ? 'Unavailable' : valuation.ppsr?.status],
-          ['WOVR', valuation.riskFlags ? (valuation.riskFlags.isWrittenOff ? 'Write-off recorded' : 'No write-off returned') : ''],
+          ['Registration status', valuation.registration?.status], ['PPSR', ppsrOutcome(valuation.ppsr)],
+          ['WOVR', wovrOutcome(valuation.wovr_status, valuation.riskFlags)],
           ['Stolen check', valuation.riskFlags ? (valuation.riskFlags.isStolen ? 'Stolen flag returned' : 'No stolen flag returned') : ''],
         ].map(([key, value]) => <div key={key}><dt className="font-semibold">{key}</dt><dd>{value || 'Unavailable'}</dd></div>)}</dl>
         <h3 className="mt-3 font-semibold">AI condition summary</h3><p className="whitespace-pre-line text-sm">{valuation.ai_summary || 'No AI summary available.'}</p>

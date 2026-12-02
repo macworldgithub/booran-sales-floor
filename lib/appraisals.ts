@@ -8,6 +8,7 @@ export type Appraisal = {
   source?: string; external_submission_id?: string;
   variant?: string; colour?: string; transmission?: string; fuel?: string;
   riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
+  wovr_status?: 'recorded' | 'clear' | 'unavailable';
   registration?: { status?: string; expiryDate?: string };
   ai_summary?: string; submitted_for_valuation_at?: string; valuation_round?: number; valuation_state?: 'awaiting_offers' | 'approved';
   valuation_requests?: { id: string; name: string; role: string; round: number; requested_at: string; expires_at: string; delivery_status?: string }[];
@@ -20,6 +21,12 @@ export type Appraisal = {
   internalDrive?: { when: string; notes: string; driver: string };
   loanCar?: { signer: string; signedAt: string; terms: string };
 };
+export const wovrOutcome = (status: Appraisal['wovr_status'], flags?: Appraisal['riskFlags']) =>
+  status === 'recorded' || flags?.isWrittenOff === true ? 'Write-off recorded'
+    : status === 'clear' ? 'No write-off recorded' : status === 'unavailable' ? 'Unavailable' : 'No result recorded';
+export const ppsrOutcome = (result: Appraisal['ppsr']) =>
+  result?.status === 'clear' ? 'Clear' : result?.status === 'encumbered' ? 'Encumbrance recorded'
+    : result?.status === 'error' ? 'Unavailable' : 'No result recorded';
 export const canUseTrade = (row: Appraisal) => !!row.valuation && !['lost','archived','traded'].includes(row.workflow_status || '') &&
   (row.valuation_state === 'approved' || !row.submitted_for_valuation_at && row.workflow_status === 'valued');
 export type Archive = { _id: string; source_id: string; kind: string; dealership: string; createdAt: string; source_sha256: string; summary?: { rego?: string; vin?: string; customer?: string; make?: string; model?: string; name?: string }; raw?: Record<string, unknown>; media: { id: string; name: string; size: number }[] };
