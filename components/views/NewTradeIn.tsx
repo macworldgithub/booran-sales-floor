@@ -18,7 +18,7 @@ type VehicleField = keyof typeof fields;
 const blankVehicle = { rego: '', vin: '', year: '', make: '', model: '', variant: '', colour: '', transmission: '', fuel: '', odometer: '' };
 type Lookup = Omit<Partial<Appraisal>, 'year' | 'odometer'> & { year?: number; odometer?: number; warnings?: string[]; source?: string };
 
-export function NewTradeIn({ rooftop, onSaved }: { rooftop: string; onSaved: (id: string) => void }) {
+export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: string; initialLeadId?: string; onSaved: (id: string) => void }) {
   const [lead, setLead] = useState<Lead | null>(null);
   const [search, setSearch] = useState(''), [matches, setMatches] = useState<Lead[]>([]);
   const [newCustomer, setNewCustomer] = useState(false);
@@ -31,6 +31,16 @@ export function NewTradeIn({ rooftop, onSaved }: { rooftop: string; onSaved: (id
   const requestId = useRef('');
   const shot = shots[angle];
   const base = `/leads/${encodeURIComponent(lead?._id || '')}/appraisals`;
+  useEffect(() => {
+    if (!initialLeadId) return;
+    const controller = new AbortController();
+    setBusy(true);
+    leadApi.getLead(initialLeadId, { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted && result.data) { setLead(result.data); setStep(1); }
+    }).catch(reason => { if (!controller.signal.aborted) setError(reason.message); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [initialLeadId]);
   useEffect(() => {
     if (lead || newCustomer || search.trim().length < 2) return;
     const controller = new AbortController();

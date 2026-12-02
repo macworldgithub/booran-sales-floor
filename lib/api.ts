@@ -134,7 +134,7 @@ export const leadApi = {
       : '';
     return fetchApi<Lead[]>(`/leads${query}`, options);
   },
-  getLead: (id: string) => fetchApi<Lead>(`/leads/${encodeURIComponent(id)}`),
+  getLead: (id: string, options?: RequestInit) => fetchApi<Lead>(`/leads/${encodeURIComponent(id)}`, options),
   getRelated: (id: string, search = '') => fetchApi<{ duplicates: Lead[]; merged: Lead[] }>(`/leads/${encodeURIComponent(id)}/related?search=${encodeURIComponent(search)}`),
   merge: mergeCustomer,
   checkMerge: checkCustomerMerge,

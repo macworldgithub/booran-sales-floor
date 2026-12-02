@@ -46,6 +46,17 @@ export function DealWorkflowActions({ leadId, rooftop = '', saleReadiness, onLea
     {open && <>
       {error && <p role="alert" className="text-red-700">{error}</p>}{notice && <p role="status" className="text-emerald-700">{notice}</p>}
       {!workflow && !error && <p>Loading linked records…</p>}
+      <div className="space-y-2 rounded-lg border p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-semibold">Customer trade-ins</h3>
+          <a className={button} href={`/?tab=appraisals&newTradeFor=${encodeURIComponent(leadId)}`}>New Trade-In</a>
+        </div>
+        {workflow?.appraisals.map(row => <a key={row._id} className="block rounded bg-slate-50 p-2 underline"
+          href={`/?tab=appraisals&appraisal=${encodeURIComponent(row._id)}`}>
+          {[row.rego || row.vin, row.make, row.model, row.workflow_status?.replaceAll('_', ' '),
+            row.valuation ? quoteMoney(row.valuation.amount_cents) : ''].filter(Boolean).join(' · ')}
+        </a>)}
+      </div>
       {!saleReady && <p className="text-xs text-amber-800">{saleBlocked}</p>}
       <fieldset disabled={busy || !workflow} className="space-y-3">
         <h3 className="font-bold">Register deal</h3>

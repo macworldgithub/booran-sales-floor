@@ -27,7 +27,13 @@ export function AppraisalCentre({ rooftop }: { rooftop: string }) {
   const manager = user?.canAllocate || ['super_admin', 'manager', 'dealer_principal', 'general_manager', 'sales_manager'].includes(user?.role || '');
   const [tab, setTab] = useState('appraisals');
   const [openAppraisal, setOpenAppraisal] = useState('');
-  useEffect(() => { setOpenAppraisal(new URLSearchParams(window.location.search).get('appraisal') || ''); }, []);
+  const [newTradeFor, setNewTradeFor] = useState('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setOpenAppraisal(params.get('appraisal') || '');
+    const customer = params.get('newTradeFor');
+    if (customer) { setNewTradeFor(customer); setTab('new trade-in'); }
+  }, []);
   return <div className="view-stack space-y-4">
     <section className={card}>
       <h1 className="text-2xl font-extrabold text-slate-900">Booran Appraisals</h1>
@@ -40,7 +46,8 @@ export function AppraisalCentre({ rooftop }: { rooftop: string }) {
     {tab === 'appraisals' && <AppraisalList key={rooftop} rooftop={rooftop} manager={!!manager} openId={openAppraisal} />}
     {tab === 'vehicle buying' && <TradeInWorkspace key={rooftop} rooftop={rooftop} manager={!!manager} onShowAppraisal={id => { setOpenAppraisal(id); setTab('appraisals'); }} />}
     {tab === 'new inspection' && <NewInspection key={rooftop} rooftop={rooftop} onSaved={() => setTab('appraisals')} />}
-    {tab === 'new trade-in' && <NewTradeIn key={rooftop} rooftop={rooftop} onSaved={id => { setOpenAppraisal(id); setTab('appraisals'); }} />}
+    {tab === 'new trade-in' && <NewTradeIn key={`${rooftop}:${newTradeFor}`} rooftop={rooftop} initialLeadId={newTradeFor}
+      onSaved={id => { setOpenAppraisal(id); setNewTradeFor(''); setTab('appraisals'); }} />}
     {tab === 'partners' && <Partners key={rooftop} rooftop={rooftop} manager={!!manager} />}
     {tab === 'legacy archive' && manager && <LegacyArchive key={rooftop} rooftop={rooftop} />}
   </div>;
