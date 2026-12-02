@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchApi } from './api';
 import { useRefreshOnResume } from './use-refresh-on-resume';
-export type ManagerNoteAlert = { _id: string; lead_id: string; title: string; dealership: string; createdAt: string };
-export function useManagerNoteAlerts(rooftop: string, accountId: string) {
+export type ManagerNoteAlert = { _id: string; lead_id: string; title: string; dealership: string; createdAt: string; appraisal_id?: string };
+export function useManagerNoteAlerts(rooftop: string, accountId: string, kind: 'manager_note' | 'trade_valuation_approved' = 'manager_note') {
   const scope = JSON.stringify([rooftop, accountId]);
   const [stored, setStored] = useState<{ scope: string; items: ManagerNoteAlert[]; total: number } | null>(null);
   const [revision, setRevision] = useState(0), [error, setError] = useState('');
@@ -18,11 +18,11 @@ export function useManagerNoteAlerts(rooftop: string, accountId: string) {
   useEffect(() => {
     if (!accountId) return;
     const controller = new AbortController(); setError('');
-    fetchApi<ManagerNoteAlert[]>('/lead-alerts?kind=manager_note&unread=true&limit=10&rooftop=' + encodeURIComponent(rooftop), { signal: controller.signal })
+    fetchApi<ManagerNoteAlert[]>(`/lead-alerts?kind=${kind}&unread=true&limit=10&rooftop=` + encodeURIComponent(rooftop), { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted && result.data) setStored({ scope, items: result.data, total: result.pagination?.total || 0 }); })
       .catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();
-  }, [accountId, rooftop, scope, revision]);
+  }, [accountId, rooftop, scope, revision, kind]);
   const current = accountId && stored?.scope === scope ? stored : null;
   return { items: current?.items || [], total: current?.total || 0, error, refresh,
     read: async (id: string) => { await fetchApi('/lead-alerts/' + encodeURIComponent(id) + '/read?rooftop=' + encodeURIComponent(rooftop), { method: 'PATCH', body: '{}' }); refresh(); },

@@ -22,7 +22,7 @@ test('quote builder sends the stock price and optional deposit, reuses a retry I
       if (calls.length === 1) throw new Error('Lost response');
       return { data: { id: 'saved', reference: 'Q-EXAMPLE', linked: false } };
     } },
-    './VehicleLookup': { VehicleLookup: () => null }, './VehicleQuoteHistory': { VehicleQuoteHistory: () => null },
+    '@/lib/appraisals': load('lib/appraisals.ts', { './api': {} }), './VehicleQuoteHistory': { VehicleQuoteHistory: () => null },
   });
   const vehicle = { _id: 'stock', status: 'In Stock', advertisedPrice: 86717, make: 'Hyundai', model: 'Palisade', vin: '', rooftopName: 'South Morang Hyundai' };
   const render = () => harness.render(() => VehicleQuoteBuilder({ vehicle }));

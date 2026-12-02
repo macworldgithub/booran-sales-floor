@@ -4,12 +4,11 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { fetchApi, leadApi } from '@/lib/api';
 import type { Lead, Vehicle } from '@/lib/types';
 import { prepareQuotePhoto, quoteCents, quoteMoney, quotePdfUrl, type SavedVehicleQuote } from '@/lib/vehicle-quotes';
-import { VehicleLookup } from './VehicleLookup';
+import { canUseTrade, type Appraisal } from '@/lib/appraisals';
 import { VehicleQuoteHistory } from './VehicleQuoteHistory';
 
 const field = 'block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm';
 const button = 'inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold disabled:opacity-50';
-const initialTrade = { year: '', make: '', model: '', rego: '', vin: '', colour: '', transmission: '', fuel: '', odometer: '', condition: '', allowance: '' };
 type QuotePhoto = { name: string; data: string };
 type PhotoKind = 'vehicle' | 'trade' | 'deposit';
 const maxPhotos = { vehicle: 1, trade: 3, deposit: 2 };
@@ -19,7 +18,9 @@ export function VehicleQuoteBuilder({ vehicle }: { vehicle: Vehicle }) {
   const [search, setSearch] = useState(''), [matches, setMatches] = useState<Lead[]>([]), [selected, setSelected] = useState<Lead | null>(null);
   const [customer, setCustomer] = useState({ name: '', phone: '', email: '' });
   const [searchError, setSearchError] = useState(''), [searching, setSearching] = useState(false);
-  const [tradeEnabled, setTradeEnabled] = useState(false), [trade, setTrade] = useState(initialTrade);
+  const [appraisals, setAppraisals] = useState<Appraisal[]>([]), [tradeId, setTradeId] = useState('');
+  const [tradeLoading, setTradeLoading] = useState(false), [tradeError, setTradeError] = useState('');
+  const trade = appraisals.find(row => row._id === tradeId);
   const [depositEnabled, setDepositEnabled] = useState(false), [deposit, setDeposit] = useState({ amount: '', reference: '', received: false });
   const [inclusions, setInclusions] = useState<{ id: number; description: string; amount: string }[]>([]);
   const [photos, setPhotos] = useState<Record<PhotoKind, QuotePhoto[]>>({ vehicle: [], trade: [], deposit: [] });
@@ -33,7 +34,7 @@ export function VehicleQuoteBuilder({ vehicle }: { vehicle: Vehicle }) {
   const priced = Number.isSafeInteger(priceCents) && priceCents > 0;
   const quotable = ['in stock', 'soft hold', 'demo', 'loaner'].includes(vehicle.status.toLowerCase().replace(/[-_]/g, ' '));
   const total = (() => {
-    try { return priceCents + inclusions.reduce((sum, item) => sum + quoteCents(item.amount), 0) - (tradeEnabled ? quoteCents(trade.allowance) : 0) - (depositEnabled ? quoteCents(deposit.amount) : 0); }
+    try { return priceCents + inclusions.reduce((sum, item) => sum + quoteCents(item.amount), 0) - (trade?.valuation?.amount_cents || 0) - (depositEnabled ? quoteCents(deposit.amount) : 0); }
     catch { return null; }
   })();
 
@@ -50,6 +51,19 @@ export function VehicleQuoteBuilder({ vehicle }: { vehicle: Vehicle }) {
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [customerMode, search, selected, vehicle.rooftopName]);
+
+  useEffect(() => {
+    setAppraisals([]); setTradeId(''); setTradeError(''); setTradeLoading(false);
+    setPhotos(current => ({ ...current, trade: [] }));
+    if (customerMode !== 'existing' || !selected) return;
+    const controller = new AbortController();
+    setTradeLoading(true);
+    fetchApi<{ appraisals: Appraisal[] }>(`/leads/${encodeURIComponent(selected._id)}/workflows`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setAppraisals((result.data?.appraisals || []).filter(canUseTrade)); })
+      .catch(reason => { if (!controller.signal.aborted) setTradeError(reason.message); })
+      .finally(() => { if (!controller.signal.aborted) setTradeLoading(false); });
+    return () => controller.abort();
+  }, [customerMode, selected]);
 
   async function addPhotos(kind: PhotoKind, event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files || []);
@@ -79,11 +93,10 @@ export function VehicleQuoteBuilder({ vehicle }: { vehicle: Vehicle }) {
     const controller = new AbortController();
     try {
       if (customerMode === 'existing' && !selected) throw new Error('Choose a customer from the search results.');
-      const { allowance, year, odometer, ...tradeDetails } = trade;
       const payload = {
         expectedPriceCents: priceCents, leadId: customerMode === 'existing' ? selected?._id : undefined,
         customer: customerMode === 'manual' ? customer : undefined,
-        trade: tradeEnabled ? { ...tradeDetails, year: year ? Number(year) : null, odometer: odometer ? Number(odometer) : null, allowanceCents: quoteCents(allowance), photos: photos.trade.map(photo => photo.data) } : undefined,
+        trade: trade ? { appraisalId: trade._id, photos: photos.trade.map(photo => photo.data) } : undefined,
         deposit: depositEnabled ? { cents: quoteCents(deposit.amount), reference: deposit.reference, received: deposit.received, photos: photos.deposit.map(photo => photo.data) } : undefined,
         inclusions: inclusions.map(item => ({ description: item.description.trim(), cents: quoteCents(item.amount) })),
         notes, vehiclePhotos: photos.vehicle.map(photo => photo.data),
@@ -133,10 +146,15 @@ export function VehicleQuoteBuilder({ vehicle }: { vehicle: Vehicle }) {
             <button type="button" className={button} onClick={() => setInclusions(inclusions.filter(row => row.id !== item.id))} aria-label={`Remove ${item.description || 'item'}`}>Remove</button>
           </div>)}
         </section>
-        <section className="space-y-2 rounded-xl border border-slate-200 p-3"><label className="flex min-h-11 items-center gap-2 font-semibold"><input type="checkbox" checked={tradeEnabled} onChange={event => setTradeEnabled(event.target.checked)} />Add trade-in</label>
-          {tradeEnabled && <><VehicleLookup rooftop={vehicle.rooftopName} onResult={result => setTrade(current => ({ ...current, year: String(result.year || ''), make: result.make || '', model: result.model || '', rego: result.rego || '', vin: result.vin || '', colour: result.colour || '' }))} />
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(Object.keys(initialTrade) as (keyof typeof initialTrade)[]).map(key => <label key={key} className="text-sm capitalize">{key === 'allowance' ? 'Allowance (AUD)' : key === 'odometer' ? 'Odometer (km)' : key === 'vin' ? 'VIN' : key}<input className={field} maxLength={key === 'vin' ? 17 : key === 'rego' ? 12 : key === 'condition' ? 160 : 80} inputMode={key === 'allowance' ? 'decimal' : ['year','odometer'].includes(key) ? 'numeric' : 'text'} value={trade[key]} onChange={event => setTrade({ ...trade, [key]: event.target.value })} /></label>)}</div>
-            {photoField('trade', 'Trade-in photos')}
+        <section className="space-y-2 rounded-xl border border-slate-200 p-3"><h3 className="font-semibold">Trade-in</h3>
+          {!selected ? <p className="text-sm text-slate-600">Select a Customer 360 profile to use one of its approved trade-ins.</p> : <>
+            <label className="text-sm">Approved appraisal<select className={field} disabled={tradeLoading} value={tradeId} onChange={event => { setTradeId(event.target.value); setPhotos(current => ({ ...current, trade: [] })); }}><option value="">No trade-in</option>
+              {appraisals.map(row => <option key={row._id} value={row._id}>{[row.rego || row.vin, row.make, row.model, quoteMoney(row.valuation!.amount_cents)].filter(Boolean).join(' · ')}</option>)}
+            </select></label>
+            {tradeLoading && <p role="status" className="text-sm">Loading approved appraisals…</p>}
+            {tradeError && <p role="alert" className="text-sm text-red-700">{tradeError}</p>}
+            {!tradeLoading && !tradeError && !appraisals.length && <p className="text-sm text-slate-600">This customer has no approved trade-ins.</p>}
+            {trade && <><p className="text-sm font-semibold">Approved allowance {quoteMoney(trade.valuation!.amount_cents)}</p>{photoField('trade', 'Trade-in photos')}</>}
           </>}
         </section>
         <section className="space-y-2 rounded-xl border border-slate-200 p-3"><label className="flex min-h-11 items-center gap-2 font-semibold"><input type="checkbox" checked={depositEnabled} onChange={event => setDepositEnabled(event.target.checked)} />Add deposit</label>

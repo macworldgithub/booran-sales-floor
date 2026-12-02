@@ -37,6 +37,9 @@ interface NotificationCenterModalProps {
   managerNoteError?: string;
   onOpenManagerNote?: (alert: ManagerNoteAlert) => Promise<void>;
   onReadManagerNote?: (id: string) => Promise<void>;
+  approvedTrades?: ManagerNoteAlert[];
+  onOpenApprovedTrade?: (alert: ManagerNoteAlert) => Promise<void>;
+  onReadApprovedTrade?: (id: string) => Promise<void>;
 }
 
 export function NotificationCenterModal({
@@ -48,6 +51,7 @@ export function NotificationCenterModal({
   page = 1, totalPages = 0, onPageChange,
   tradeAlerts = [], tradeError, onOpenTradeAlert, onReadTradeAlert,
   managerNotes = [], managerNoteTotal = 0, managerNoteError, onOpenManagerNote, onReadManagerNote,
+  approvedTrades = [], onOpenApprovedTrade, onReadApprovedTrade,
 }: NotificationCenterModalProps) {
   const dialogRef = useDialog(isOpen, onClose);
   const [busy, setBusy] = useState(''), [actionError, setActionError] = useState('');
@@ -87,7 +91,7 @@ export function NotificationCenterModal({
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto flex-1">
-          {onReadAllNotifications && <button type="button" disabled={Boolean(busy) || !Boolean(managerNoteTotal || tradeAlerts.length || sms?.unreadCount || notifications.length)}
+          {onReadAllNotifications && <button type="button" disabled={Boolean(busy) || !Boolean(managerNoteTotal || approvedTrades.length || tradeAlerts.length || sms?.unreadCount || notifications.length)}
             onClick={() => run('all-notifications', onReadAllNotifications)}
             className="min-h-11 rounded-lg border border-blue-200 px-3 text-xs font-bold text-blue-800 disabled:opacity-50">
             {busy === 'all-notifications' ? 'Marking read…' : 'Mark All as Read'}
@@ -104,6 +108,15 @@ export function NotificationCenterModal({
               {markRead(alert._id, alert.title, onReadManagerNote)}
             </div>)}
             {managerNoteTotal > managerNotes.length && <p className="text-xs text-slate-600">Showing the latest {managerNotes.length} unread changes.</p>}
+          </section>}
+          {approvedTrades.length > 0 && <section aria-label="Approved trade-ins" className="space-y-2">
+            <h4 className="text-sm font-bold">Approved trade-ins</h4>
+            {approvedTrades.map(alert => <div key={alert._id} className="rounded-xl border border-emerald-200 bg-emerald-50">
+              <button type="button" disabled={Boolean(busy)} className="min-h-11 w-full p-3 text-left" onClick={() => {
+                if (onOpenApprovedTrade) void run(alert._id, () => onOpenApprovedTrade(alert));
+              }}><span className="block text-sm font-semibold">{alert.title}</span><span className="text-xs">{alert.dealership} · Open appraisal</span></button>
+              {markRead(alert._id, alert.title, onReadApprovedTrade)}
+            </div>)}
           </section>}
           {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
           {tradeError && <p role="alert" className="text-sm text-red-700">{tradeError}</p>}

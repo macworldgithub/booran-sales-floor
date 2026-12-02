@@ -1,10 +1,15 @@
 import { fetchApi } from './api';
 
-export type Partner = { _id: string; dealership: string; kind: 'dealer' | 'wholesaler'; name: string; company: string; email: string; phone: string; licence: string; notes: string; active: boolean; revision: number; source?: string };
-export type Offer = { id: string; partner_id: string; name: string; company?: string; amount_cents: number; notes: string; recorded_by: string; createdAt: string };
+export type Partner = { _id: string; dealership: string; kind: 'dealer' | 'wholesaler'; name: string; company: string; email: string; phone: string; licence: string; notes: string; active: boolean; revision: number; source?: string; valuation_role?: '' | 'valuer' | 'manager' };
+export type Offer = { id: string; partner_id: string; name: string; company?: string; amount_cents: number; notes: string; recorded_by?: string; createdAt: string; round?: number };
 export type Appraisal = {
   _id: string; lead_id: string; dealership: string; rego: string; vin: string; make: string; model: string; year?: number;
   notes: string; odometer?: number; workflow_status?: string; revision?: number; createdAt: string;
+  variant?: string; colour?: string; transmission?: string; fuel?: string;
+  riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
+  registration?: { status?: string; expiryDate?: string };
+  ai_summary?: string; submitted_for_valuation_at?: string; valuation_round?: number; valuation_state?: 'awaiting_offers' | 'approved';
+  valuation_requests?: { id: string; name: string; role: string; round: number; requested_at: string; expires_at: string; delivery_status?: string }[];
   inspection?: { section: string; condition: string; notes: string; photos: { id: string; name: string }[] }[];
   ppsr?: { status: string; reference?: string; error?: string };
   offers?: Offer[]; offer_requests?: { id: string; name: string; company?: string; status: string }[];
@@ -14,6 +19,8 @@ export type Appraisal = {
   internalDrive?: { when: string; notes: string; driver: string };
   loanCar?: { signer: string; signedAt: string; terms: string };
 };
+export const canUseTrade = (row: Appraisal) => !!row.valuation && !['lost','archived','traded'].includes(row.workflow_status || '') &&
+  (row.valuation_state === 'approved' || !row.submitted_for_valuation_at && row.workflow_status === 'valued');
 export type Archive = { _id: string; source_id: string; kind: string; dealership: string; createdAt: string; source_sha256: string; summary?: { rego?: string; vin?: string; customer?: string; make?: string; model?: string; name?: string }; raw?: Record<string, unknown>; media: { id: string; name: string; size: number }[] };
 const query = (params: Record<string, string | number>) => new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])).toString();
 export const appraisalApi = {

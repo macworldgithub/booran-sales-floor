@@ -12,6 +12,7 @@ import { RooftopOptions } from '@/components/ui/RooftopOptions';
 import { InternalDrives } from '@/components/customer/InternalDrives';
 import { LoanSignature, Signature } from '@/components/customer/LoanSignature';
 import { TradeInWorkspace } from './TradeInWorkspace';
+import { NewTradeIn } from './NewTradeIn';
 
 const field = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900';
 const button = 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
@@ -26,18 +27,20 @@ export function AppraisalCentre({ rooftop }: { rooftop: string }) {
   const manager = user?.canAllocate || ['super_admin', 'manager', 'dealer_principal', 'general_manager', 'sales_manager'].includes(user?.role || '');
   const [tab, setTab] = useState('appraisals');
   const [openAppraisal, setOpenAppraisal] = useState('');
+  useEffect(() => { setOpenAppraisal(new URLSearchParams(window.location.search).get('appraisal') || ''); }, []);
   return <div className="view-stack space-y-4">
     <section className={card}>
       <h1 className="text-2xl font-extrabold text-slate-900">Booran Appraisals</h1>
       <p className="text-sm text-slate-600">Vehicle inspections, trade valuations and your dealer network.</p>
       <nav aria-label="Appraisal workspace" className="flex flex-wrap gap-2">
-        {['appraisals', 'vehicle buying', 'new inspection', 'partners', ...(manager ? ['legacy archive'] : [])].map(value => <button key={value} type="button" aria-pressed={tab === value}
-          className={tab === value ? button : 'rounded-lg border px-3 py-2 text-sm'} onClick={() => setTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
+        {['appraisals', 'new trade-in', 'vehicle buying', 'new inspection', 'partners', ...(manager ? ['legacy archive'] : [])].map(value => <button key={value} type="button" aria-pressed={tab === value}
+          className={tab === value ? button : 'rounded-lg border px-3 py-2 text-sm'} onClick={() => setTab(value)}>{value === 'new trade-in' ? 'New Trade-In' : value[0].toUpperCase() + value.slice(1)}</button>)}
       </nav>
     </section>
     {tab === 'appraisals' && <AppraisalList key={rooftop} rooftop={rooftop} manager={!!manager} openId={openAppraisal} />}
     {tab === 'vehicle buying' && <TradeInWorkspace key={rooftop} rooftop={rooftop} manager={!!manager} onShowAppraisal={id => { setOpenAppraisal(id); setTab('appraisals'); }} />}
     {tab === 'new inspection' && <NewInspection key={rooftop} rooftop={rooftop} onSaved={() => setTab('appraisals')} />}
+    {tab === 'new trade-in' && <NewTradeIn key={rooftop} rooftop={rooftop} onSaved={id => { setOpenAppraisal(id); setTab('appraisals'); }} />}
     {tab === 'partners' && <Partners key={rooftop} rooftop={rooftop} manager={!!manager} />}
     {tab === 'legacy archive' && manager && <LegacyArchive key={rooftop} rooftop={rooftop} />}
   </div>;
@@ -103,15 +106,22 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   return <section className={card} aria-label="Appraisal detail">
     <div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-bold">{row.rego || row.vin} · {row.make} {row.model}</h2><button type="button" onClick={onClose}>Close appraisal</button></div>
     <p className="text-sm text-slate-600">{row.dealership} · VIN {row.vin || 'not recorded'} · {row.odometer?.toLocaleString() ?? '—'} km</p>
+    {row.submitted_for_valuation_at && <>
+      <p className="text-sm">{[row.year, row.variant, row.colour, row.transmission, row.fuel].filter(Boolean).join(' · ')}</p>
+      <p className="text-sm">WOVR {row.riskFlags ? (row.riskFlags.isWrittenOff ? 'write-off recorded' : 'no write-off returned') : 'not checked'} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
+      <div className="rounded border p-3 text-sm"><h3 className="font-semibold">AI condition summary</h3><p className="whitespace-pre-line">{row.ai_summary || 'AI analysis unavailable.'}</p></div>
+    </>}
     {row.valuation && <p className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Customer valuation {money(row.valuation.amount_cents)}</strong><br />Valued by {row.valuation.valued_by_name} · {new Date(row.valuation.valued_at).toLocaleString('en-AU')}{manager && row.valuation.gross_amount_cents !== undefined && <span className="block">Gross {money(row.valuation.gross_amount_cents)} · Buffer {money(row.valuation.buffer_cents || 0)}</span>}</p>}
     {manager && <form className="space-y-3 rounded-lg border p-3" onSubmit={event => {
       event.preventDefault(); void run(() => update('/valuation', { revision: row.revision ?? 0, amountCents: Math.round(Number(valueAmount)*100), bufferCents: Math.round(Number(buffer)*100) }));
     }}>
-      <h3 className="font-bold">Record valuation</h3>
+      <h3 className="font-bold">{row.submitted_for_valuation_at ? 'Manager approval' : 'Record valuation'}</h3>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Valuation (AUD)<input className={field} required type="number" min="0" max="10000000" step="0.01" value={valueAmount} onChange={e => setValueAmount(e.target.value)} /></label>
       <label className="text-sm">Internal buffer (AUD)<input className={field} required type="number" min="0" step="0.01" value={buffer} onChange={e => setBuffer(e.target.value)} /></label></div>
       <p className="text-sm text-slate-600">The valuation minus the buffer is visible to sales staff. Your name and time are recorded.</p>
-      <button className={button} disabled={busy || ['archived','traded','lost'].includes(row.workflow_status || '')}>Save valuation</button>
+      <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || ['archived','traded','lost'].includes(row.workflow_status || '')}>{row.submitted_for_valuation_at ? 'Approve & Send to Salesperson' : 'Save valuation'}</button>
+      {row.submitted_for_valuation_at && <button type="button" className="rounded-lg border px-3 py-2 text-sm font-semibold" disabled={busy || ['archived','traded','lost'].includes(row.workflow_status || '')}
+        onClick={() => run(async () => { await update('/revaluation', { revision: row.revision ?? 0 }); setNotice('New valuation round opened. Registered valuation contacts will receive updated links.'); })}>Request Revaluation</button>}</div>
     </form>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}{notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
     <div className="flex flex-wrap gap-2">
@@ -150,8 +160,9 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
         requestId.current = ''; setAmount(''); setOfferNotes('');
       })}>Record received offer</button>
       {row.offer_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">Offer request recorded · {request.name}</p>)}
-      {row.offers?.map(offer => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><strong>{money(offer.amount_cents)} · {offer.name}</strong><p>{offer.notes}</p><p className="text-xs text-slate-600">Recorded by {offer.recorded_by} · {new Date(offer.createdAt).toLocaleString()}</p></div>
-        <button type="button" disabled={busy || ['archived', 'traded', 'lost'].includes(row.workflow_status || '')} className={button} onClick={() => run(() => update('/final-offer', { offerId: offer.id, revision: row.revision ?? 0 }))}>Set final valuation</button></div>)}
+      {row.valuation_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">{request.name} · {request.role} · Round {request.round} · {request.delivery_status || 'Queued'}</p>)}
+      {row.offers?.map(offer => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><strong>{money(offer.amount_cents)} · {offer.name}</strong><p>{offer.notes}</p><p className="text-xs text-slate-600">{offer.recorded_by ? `Recorded by ${offer.recorded_by}` : 'Submitted via SMS link'} · {new Date(offer.createdAt).toLocaleString('en-AU')}{offer.round ? ` · Round ${offer.round}` : ''}</p></div>
+        <button type="button" disabled={busy || ['archived', 'traded', 'lost'].includes(row.workflow_status || '') || Boolean(row.submitted_for_valuation_at && offer.round !== row.valuation_round)} className={button} onClick={() => run(() => update('/final-offer', { offerId: offer.id, revision: row.revision ?? 0 }))}>{row.submitted_for_valuation_at ? 'Approve this offer & send' : 'Set final valuation'}</button></div>)}
     </section>}
   </section>;
 }
@@ -170,7 +181,7 @@ function Partners({ rooftop, manager }: { rooftop: string; manager: boolean }) {
     <Pagination currentPage={page} totalPages={rows.pagination.totalPages} totalItems={rows.pagination.total} pageSize={20} onPageChange={setPage} itemName="partners" />
     {editing && <form className="space-y-3 border-t pt-4" onSubmit={async e => {
       e.preventDefault(); setBusy(true); setError('');
-      try { await fetchApi(`/appraisal-partners${editing._id ? `/${editing._id}` : ''}`, { method: editing._id ? 'PATCH' : 'POST', body: JSON.stringify(editing) }); setEditing(null); }
+      try { await fetchApi(`/appraisal-partners${editing._id ? `/${editing._id}` : ''}`, { method: editing._id ? 'PATCH' : 'POST', body: JSON.stringify(editing) }); setEditing(null); rows.refresh(); }
       catch (reason) { setError((reason as Error).message); } finally { setBusy(false); }
     }}>
       <h3 className="font-bold">{editing._id ? 'Edit partner' : 'New partner'}</h3>
@@ -178,6 +189,8 @@ function Partners({ rooftop, manager }: { rooftop: string; manager: boolean }) {
       <label className="block text-sm">Type<select className={field} disabled={!!editing._id} value={editing.kind} onChange={e => setEditing({ ...editing, kind: e.target.value as Partner['kind'] })}><option value="dealer">Dealer</option><option value="wholesaler">Wholesaler</option></select></label>
       <div className="grid gap-2 sm:grid-cols-2">{(['name', 'company', 'email', 'phone', 'licence'] as const).map(key => <label key={key} className="text-sm capitalize">{key}<input className={field} required={key === 'name'} type={key === 'email' ? 'email' : 'text'} value={editing[key] || ''} maxLength={key === 'email' ? 254 : key === 'phone' ? 30 : key === 'licence' ? 100 : 200} onChange={e => setEditing({ ...editing, [key]: e.target.value })} /></label>)}</div>
       <label className="block text-sm">Notes<textarea className={field} maxLength={4000} value={editing.notes || ''} onChange={e => setEditing({ ...editing, notes: e.target.value })} /></label>
+      <label className="block text-sm">Valuation SMS access<select className={field} value={editing.valuation_role || ''} onChange={e => setEditing({ ...editing, valuation_role: e.target.value as Partner['valuation_role'] })}><option value="">Disabled</option><option value="valuer">Verified valuer</option><option value="manager">Verified manager</option></select></label>
+      {editing.valuation_role && <p className="text-sm text-slate-600">Confirm the mobile number belongs to the recipient before enabling SMS access.{editing.valuation_role === 'manager' && ' Enter their existing manager sign-in email.'}</p>}
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={editing.active !== false} onChange={e => setEditing({ ...editing, active: e.target.checked })} />Active partner</label>
       {error && <p role="alert" className="text-red-700">{error}</p>}<div className="flex gap-3"><button className={button} disabled={busy}>Save partner</button><button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button></div>
     </form>}

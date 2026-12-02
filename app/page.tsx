@@ -81,6 +81,7 @@ function BooranSalesFloorApp() {
   const [selectedRooftop, updateSelectedRooftop] = useState<string>('All Locations');
   const smsReplies = useSmsNotifications(selectedRooftop, showNotifications);
   const managerNotes = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '');
+  const approvedTrades = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '', 'trade_valuation_approved');
   const tradeAlerts = useTradeInAlerts(selectedRooftop, Boolean(user) && ['super_admin','manager','dealer_principal','general_manager','sales_manager'].includes(role));
   const [today, setToday] = useState(localDate);
   useEffect(() => {
@@ -245,11 +246,11 @@ function BooranSalesFloorApp() {
       {/* Main Content Area */}
       <div className="app-content flex-1 flex flex-col overflow-hidden min-w-0">
         <Header selectedRooftop={selectedRooftop}
-          unreadNotifications={Boolean(managerNotes.total || tradeAlerts.total || showroomSummary?.crm.newLeads || showroomSummary?.inventory.openActionItems || showroomSummary?.inventory.agingOver90Days)}
+          unreadNotifications={Boolean(managerNotes.total || approvedTrades.total || tradeAlerts.total || showroomSummary?.crm.newLeads || showroomSummary?.inventory.openActionItems || showroomSummary?.inventory.agingOver90Days)}
           unreadSmsReplies={smsReplies.feed?.unreadCount || 0}
           role={role}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
-          onOpenNotifications={showNotifications ? () => { ++notificationVersion.current; smsReplies.refresh(); managerNotes.refresh(); setIsNotificationsOpen(true); } : undefined}
+          onOpenNotifications={showNotifications ? () => { ++notificationVersion.current; smsReplies.refresh(); managerNotes.refresh(); approvedTrades.refresh(); setIsNotificationsOpen(true); } : undefined}
           onSelectLead={(l) => setSelectedLead(l)}
           onSelectVehicle={(v) => setSelectedVehicle(v)}
           onSelectAction={(item) => { setActionTarget((previous) => ({ search: item.stockNumber || item.vehicleTitle || '', status: item.status, version: previous.version + 1 })); setActiveTab('action-items'); }}
@@ -400,7 +401,7 @@ function BooranSalesFloorApp() {
         sms={smsReplies.feed} smsError={smsReplies.error} smsLoading={smsReplies.loading}
         unreadOnly={smsReplies.unreadOnly} onUnreadOnlyChange={smsReplies.setUnreadOnly}
         page={smsReplies.page} totalPages={smsReplies.totalPages} onPageChange={smsReplies.setPage}
-        onRefresh={() => { smsReplies.refresh(); tradeAlerts.refresh(); managerNotes.refresh(); }} onReadAll={smsReplies.readAll}
+        onRefresh={() => { smsReplies.refresh(); tradeAlerts.refresh(); managerNotes.refresh(); approvedTrades.refresh(); }} onReadAll={smsReplies.readAll}
         onReadReply={smsReplies.read}
         onReadManagerNote={managerNotes.read}
         onReadTradeAlert={tradeAlerts.read}
@@ -413,10 +414,17 @@ function BooranSalesFloorApp() {
             smsReplies.refresh();
             managerNotes.refresh();
             tradeAlerts.refresh();
+            approvedTrades.refresh();
           }
           if (showroomSummary && version === notificationVersion.current) readShowroomAlerts();
         }}
         managerNotes={managerNotes.items} managerNoteTotal={managerNotes.total} managerNoteError={managerNotes.error}
+        approvedTrades={approvedTrades.items} onReadApprovedTrade={approvedTrades.read}
+        onOpenApprovedTrade={async alert => {
+          if (!alert.appraisal_id) throw new Error('This appraisal is unavailable.');
+          await approvedTrades.read(alert._id);
+          window.location.assign(`/?tab=appraisals&appraisal=${encodeURIComponent(alert.appraisal_id)}`);
+        }}
         onOpenManagerNote={async alert => {
           const version = ++notificationVersion.current;
           const result = await leadApi.getLead(alert.lead_id);
