@@ -10,6 +10,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { QueryStatus } from '@/components/ui/QueryStatus';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
 import { InternalDrives } from '@/components/customer/InternalDrives';
+import { PartnerAppraisalDetails } from '@/components/customer/PartnerAppraisalDetails';
 import { LoanSignature, Signature } from '@/components/customer/LoanSignature';
 import { TradeInWorkspace } from './TradeInWorkspace';
 import { NewTradeIn } from './NewTradeIn';
@@ -126,7 +127,8 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   return <section className={card} aria-label="Appraisal detail">
     <div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-bold">{row.rego || row.vin} · {row.make} {row.model}</h2><button type="button" onClick={onClose}>Close appraisal</button></div>
     <p className="text-sm text-slate-600">{row.dealership} · VIN {row.vin || 'not recorded'} · {row.odometer?.toLocaleString() ?? '—'} km</p>
-    {row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
+    {row.partner_submission ? <PartnerAppraisalDetails submission={row.partner_submission} appraisalId={row._id} />
+      : row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
     {row.submitted_for_valuation_at && <>
       <p className="text-sm">{[row.year, row.variant, row.colour, row.transmission, row.fuel].filter(Boolean).join(' · ')}</p>
       <p className="text-sm">WOVR · {wovrOutcome(row.wovr_status, row.riskFlags)} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>

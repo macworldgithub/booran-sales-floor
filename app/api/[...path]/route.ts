@@ -76,13 +76,15 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       redirect: 'error',
     });
     const outgoing = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+    const partnerPhoto = ['GET', 'HEAD'].includes(request.method) && path.length === 4 && path[0] === 'appraisals' && path[2] === 'partner-photos';
     const privateImage = ['GET', 'HEAD'].includes(request.method) && path.length === 5 && (
       (path[0] === 'leads' && path[2] === 'media' && path[4] === 'content') ||
       (path[0] === 'deliveries' && path[2] === 'accessories' && path[4] === 'proof') ||
       (path[0] === 'public' && path[1] === 'valuations' && path[3] === 'photos')
     );
     const responseType = response.headers.get('content-type') || '';
-    if ((privateImage || quotePhoto) && /^image\/(?:jpeg|png|webp|gif|heic|heif)$/.test(responseType)) outgoing.set('Content-Type', responseType);
+    if ((privateImage || quotePhoto || partnerPhoto) && /^image\/(?:jpeg|png|webp|gif|heic|heif)$/.test(responseType)) outgoing.set('Content-Type', responseType);
+    if (partnerPhoto) outgoing.set('Cross-Origin-Resource-Policy', 'same-origin');
     if (quotePdf && response.ok && responseType === 'application/pdf') {
       outgoing.set('Content-Type', 'application/pdf');
       const disposition = response.headers.get('content-disposition');

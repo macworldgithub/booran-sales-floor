@@ -2,10 +2,20 @@ import { fetchApi } from './api';
 
 export type Partner = { _id: string; dealership: string; kind: 'dealer' | 'wholesaler'; name: string; company: string; email: string; phone: string; licence: string; notes: string; active: boolean; revision: number; source?: string; valuation_role?: '' | 'valuer' | 'manager' };
 export type Offer = { id: string; partner_id: string; name: string; company?: string; amount_cents: number; notes: string; recorded_by?: string; createdAt: string; round?: number };
+export type PartnerAppraisal = {
+  submissionId: string; schemaVersion: string; source: 'south_morang_buyers'; status: 'completed_verified'; createdAt: string; completedAt: string;
+  customer: { name: string; phone: string; email?: string; postcode: string };
+  vehicle: { category: string; condition: string; make: string; model: string; year: number; registration?: string; odometer?: number; odometerUnit: 'km';
+    description?: string; askingPrice?: number; currency: 'AUD'; vin?: string; variant?: string; colour?: string; transmission?: string; fuel?: string };
+  verification: { method: 'sms_link_possession'; smsSentAt: string; verifiedAt: string };
+  consent: Record<'enquiry' | 'completion', { accepted: true; timestamp: string; version: string }>;
+  photos: { id: string; filename: string; contentType: string; byteSize: number; createdAt: string }[];
+};
 export type Appraisal = {
   _id: string; lead_id: string; dealership: string; rego: string; vin: string; make: string; model: string; year?: number;
   notes: string; odometer?: number; workflow_status?: string; revision?: number; createdAt: string;
   source?: string; external_submission_id?: string;
+  partner_submission?: PartnerAppraisal;
   variant?: string; colour?: string; transmission?: string; fuel?: string;
   riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
   wovr_status?: 'recorded' | 'clear' | 'unavailable';
