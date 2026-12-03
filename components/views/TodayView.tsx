@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Lead, Vehicle, ActionItem, Appointment } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
+import { dealershipSelection, southMorangCluster, southMorangSites } from '@/lib/locations';
 import { MetricCard } from '@/components/ui/MetricCard';
 import {needsActionToday} from '@/lib/crm-updates';
 
@@ -58,7 +59,10 @@ export function TodayView({
   afterBanner,
 }: TodayViewProps) {
   const { user, locations } = useAuth();
-  const visibleLocations = selectedRooftop === 'All Locations' ? locations : locations.filter((name) => name === selectedRooftop);
+  const { sites } = dealershipSelection(locations, user);
+  const visibleLocations = selectedRooftop === 'All Locations' ? sites
+    : selectedRooftop === southMorangCluster ? sites.filter(name => southMorangSites.includes(name))
+      : sites.filter(name => name === selectedRooftop);
   const scopeLabel = selectedRooftop === 'All Locations' ? (user?.role === 'super_admin' ? 'Booran Group Network (Victoria)' : `${user?.site} dealerships`) : selectedRooftop;
 
   // Urgent leads needing attention (new_lead or priority)

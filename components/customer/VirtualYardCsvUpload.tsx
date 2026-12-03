@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { fetchApi } from '@/lib/api';
+import { southMorangCluster } from '@/lib/locations';
 
 const SITE = 'BYD South Morang';
 const endpoint = '/integrations/virtualyard/csv';
@@ -34,8 +35,8 @@ export function VirtualYardCsvUpload({ rooftop }: { rooftop: string }) {
   const [rejectedFiles, setRejectedFiles] = useState<{ file: string; message: string }[]>([]);
   const [busy, setBusy] = useState(false);
   if (!user || !managerRoles.includes(user.role) ||
-    (user.role !== 'super_admin' && !locations.includes(SITE) && ![user.site, ...(user.allowedSites ?? [])].some(site => [SITE, 'South Morang'].includes(site))) ||
-    ![SITE, 'South Morang', 'All Locations'].includes(rooftop)) return null;
+    (user.role !== 'super_admin' && !locations.includes(SITE) && ![user.site, ...(user.allowedSites ?? [])].some(site => [SITE, southMorangCluster, 'South Morang'].includes(site))) ||
+    ![SITE, southMorangCluster, 'South Morang', 'All Locations'].includes(rooftop)) return null;
 
   async function checkFiles() {
     setJobs([]);

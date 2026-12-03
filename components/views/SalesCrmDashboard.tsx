@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Activity,ArrowDownRight,ArrowUpRight,CalendarDays,CheckCircle2,Clock3,Download,Flame,MessageSquare,Phone,RefreshCw,ShieldAlert,UserRound,Users,X} from 'lucide-react';
 import {fetchApi} from '@/lib/api';
 import {useAuth} from '@/lib/auth';
+import {isSpecificDealership} from '@/lib/locations';
 import {useRefreshOnResume} from '@/lib/use-refresh-on-resume';
 import {usePaginatedQuery} from '@/lib/use-paginated-query';
 import {CrmReport,PriorityLead,crmQuery,exportCrmReport,priorityLeads,rateText} from '@/lib/crm-report';
@@ -175,7 +176,7 @@ function ActionDialog({row,action,manager,onClose,onSaved,onOpenLead}:{row:Prior
 }
 function Targets({rooftop,settings,onSaved}:{rooftop:string;settings:CrmReport['settings'];onSaved:()=>void}){
   const [sla,setSla]=useState(settings.firstResponseMinutes),[hours,setHours]=useState(settings.followUpHours),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  if(['All Locations','South Morang'].includes(rooftop))return null;
+  if(!isSpecificDealership(rooftop))return null;
   return <details className={card}><summary className="cursor-pointer text-sm font-semibold">Dealership response targets</summary><form className="mt-3 space-y-3" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await fetchApi('/pulse/settings',{method:'PATCH',body:JSON.stringify({dealership:rooftop,firstResponseMinutes:sla,followUpHours:hours,conversionTarget:settings.conversionTarget,monthlyTarget:settings.monthlyTarget})});onSaved();}catch(reason){setError((reason as Error).message);}finally{setBusy(false);}}}><label className="block text-sm">First response SLA (minutes)<input className={field} type="number" min="1" max="120" required value={sla} onChange={e=>setSla(Number(e.target.value))}/></label><label className="block text-sm">Stalled contact threshold (hours)<input className={field} type="number" min="1" max="720" required value={hours} onChange={e=>setHours(Number(e.target.value))}/></label>{error&&<p role="alert" className="text-red-700">{error}</p>}<button className={primary} disabled={busy}>Save response targets</button></form></details>;
 }
 

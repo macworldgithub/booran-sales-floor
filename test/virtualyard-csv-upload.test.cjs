@@ -15,6 +15,7 @@ test('Virtual Yard upload checks files, starts importing automatically and resum
   const mocks = {
     react: harness.react,
     '@/lib/auth': { useAuth: () => ({ user: { role: 'manager', site: 'South Morang', allowedSites: ['South Morang'] }, locations: [] }) },
+    '@/lib/locations': require('../lib/locations.ts'),
     '@/lib/api': { async fetchApi(path) {
       if (path.includes('file=bad.csv')) throw new Error('Unexpected columns.');
       if (path.includes('file=good.csv')) return { data: { id: 'job-1', type: 'lead', file: 'good.csv', rows: 101,

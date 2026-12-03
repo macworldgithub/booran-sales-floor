@@ -92,10 +92,11 @@ export function MobileNav({
 
         {/* Rooftop Selector */}
         <div className="py-3">
-          <label className="text-[9px] font-bold tracking-wider text-slate-400 uppercase block mb-1 font-mono">
+          <label htmlFor="mobile-dealership" className="text-[9px] font-bold tracking-wider text-slate-400 uppercase block mb-1 font-mono">
             Active Dealership
           </label>
           <select
+            id="mobile-dealership"
             value={selectedRooftop}
             onChange={(e) => {
               setSelectedRooftop(e.target.value);

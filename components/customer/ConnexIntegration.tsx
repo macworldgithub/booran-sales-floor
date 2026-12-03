@@ -5,13 +5,14 @@ import { leadApi } from '@/lib/api';
 import {fetchApi} from '@/lib/api';
 import type { Lead } from '@/lib/types';
 import { ConnexPreferences, ConnexHolidayCalendar } from './ConnexPreferences';
+import { southMorangCluster } from '@/lib/locations';
 const button = 'min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-800 disabled:opacity-50';
 const input = 'min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm';
 const date = (value?: string) => value ? new Date(value).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne' }) : 'Not yet';
 const views = [['all','All enquiries'],['not_accepted','Not accepted'],['accepted','Accepted'],['open','Open'],['won','Closed won'],['lost','Closed lost'],['masked','Contact details hidden'],['overdue','Acceptance overdue'],['three_days','Unaccepted 3 days'],['six_weeks','Open 6 weeks'],['aged','Aged over 60 days'],['not_updated','Not updated in 4 days'],['merge_review','Merge review']];
 const phases: Record<string,string> = { starting:'Starting check',checking_milestones:'Checking staff updates',sending_updates:'Sending queued updates',discovering:'Discovering enquiries',reading_details:'Reading customer details',waiting_retry:'Waiting to retry',idle:'Ready' };
 export function ConnexIntegration({ rooftop, revision, onOpenLead }: { rooftop: string; revision: number; onOpenLead: (lead: Lead) => void }) {
-  const visible = ['All Locations','South Morang Hyundai'].includes(rooftop);
+  const visible = ['All Locations', southMorangCluster, 'South Morang Hyundai'].includes(rooftop);
   const [status,setStatus] = useState<ConnexStatus|null>(null), [filter,setFilter] = useState<ConnexFilters>({...emptyFilters}), [search,setSearch] = useState('');
   const [page,setPage] = useState(1), [stored,setStored] = useState<{key:string;rows:ConnexRecord[];pages:number;total:number;types:string[];people:string[]}|null>(null);
   const [error,setError] = useState(''), [message,setMessage] = useState(''), [busy,setBusy] = useState(false), [reload,setReload] = useState(0);

@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '@/lib/api';
 import { crmApi } from '@/lib/crm-updates';
+import { isSpecificDealership } from '@/lib/locations';
 
 type Sync = { kind: string; dealership: string; address?: string; sourceRecords?: number; sourceActive?: number; sourceMissingOwner?: number; customers?: number; missingPhone?: number; missingEmail?: number; last_success?: string; snapshotAt?: string; status?: string; testDrives?: number; error?: string };
 type Status = { states: Sync[]; email: { address: string; category: string; configured: boolean; imported?: number; pendingMerges?: number; needsReview?: number }[] };
 
 export function LeadIntegrationStatus({ rooftop, revision }: { rooftop: string; revision: number }) {
   const [stored, setStored] = useState<{ site: string; status: Status } | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
-  const specific = Boolean(rooftop && rooftop !== 'All Locations');
+  const specific = isSpecificDealership(rooftop);
   const [sourceSettings, setSourceSettings] = useState<{ skipDealerSocketNextgateLeads: boolean; skipDealerSocketWebsiteLeads: boolean } | null>(null);
   const [lostSms, setLostSms] = useState<{ enabled: boolean; template: string; smsConfigured: boolean } | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);

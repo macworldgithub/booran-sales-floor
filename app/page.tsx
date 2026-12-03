@@ -5,6 +5,7 @@ import { useTradeInAlerts } from '@/lib/use-trade-in-alerts';
 import { useManagerNoteAlerts } from '@/lib/use-manager-note-alerts';
 import { TradePriceBanner } from '@/components/customer/TradePriceBanner';
 import { localDate, localDayRange } from '@/lib/dates';
+import { dealershipSelection } from '@/lib/locations';
 import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
 import { DailyOversight } from '@/components/views/DailyOversight';
 import { MySalesDay, TeamActivity } from '@/components/views/SalesWorkspace';
@@ -47,7 +48,7 @@ export default function SalesFloorPage() {
 }
 
 function BooranSalesFloorApp() {
-  const { user, locationsError, reloadLocations } = useAuth();
+  const { user, locations, locationsError, reloadLocations } = useAuth();
   const role = user?.role || 'sales_consultant';
   const salesOnly = role === 'sales_consultant';
   const departmentRole = isDepartmentRole(role) ? role : null;
@@ -79,7 +80,9 @@ function BooranSalesFloorApp() {
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, [role, fallbackTab]);
-  const [selectedRooftop, updateSelectedRooftop] = useState<string>('All Locations');
+  const [requestedRooftop, updateSelectedRooftop] = useState('');
+  const { scopes, defaultScope } = dealershipSelection(locations, user);
+  const selectedRooftop = scopes.includes(requestedRooftop) ? requestedRooftop : defaultScope;
   const smsReplies = useSmsNotifications(selectedRooftop, showNotifications);
   const managerNotes = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '');
   const approvedTrades = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '', 'trade_valuation_approved');
@@ -145,12 +148,13 @@ function BooranSalesFloorApp() {
   const loadVersion = useRef(0);
   const notificationVersion = useRef(0);
   const setSelectedRooftop = (rooftop: string) => {
-    if (rooftop === selectedRooftop) return;
+    const next = scopes.includes(rooftop) ? rooftop : defaultScope;
+    if (next === selectedRooftop) return;
     ++loadVersion.current;
     ++notificationVersion.current; setIsNotificationsOpen(false);
     setLeads([]); setVehicles([]); setActionItems([]); setAppointments([]); setUnifiedSummary(null);
     setLoadError(false); setIsInitialLoading(true);
-    updateSelectedRooftop(rooftop);
+    updateSelectedRooftop(next);
   };
 
   const onDashboard = activeTab === 'today';

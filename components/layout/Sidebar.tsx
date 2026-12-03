@@ -89,10 +89,11 @@ export function Sidebar({
 
         {/* Global Rooftop Switcher */}
         <div className="mt-3">
-          <label className="text-[9px] font-bold tracking-wider text-slate-400 uppercase block mb-1 font-mono">
-            Active Rooftop
+          <label htmlFor="sidebar-dealership" className="text-[9px] font-bold tracking-wider text-slate-400 uppercase block mb-1 font-mono">
+            Active Dealership
           </label>
           <select
+            id="sidebar-dealership"
             value={selectedRooftop}
             onChange={(e) => setSelectedRooftop(e.target.value)}
             className="w-full bg-[#1c222b] text-slate-200 text-xs rounded-lg px-2.5 py-1.5 border border-white/10 focus:outline-none focus:border-red-500 font-sans cursor-pointer transition-colors"

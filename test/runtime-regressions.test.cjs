@@ -200,6 +200,31 @@ test('booking options exclude location groups and daylight-saving gaps cannot sh
   } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
 });
 
+test('the dealership selector uses the signed-in account permissions and defaults to the South Morang cluster when available', () => {
+  const { dealershipSelection, isSpecificDealership, southMorangCluster, southMorangSites } = load('lib/locations.ts');
+  const [byd, hyundai] = southMorangSites;
+  const directory = ['South Morang', hyundai, 'South Morang Kia', byd, 'Chery South Morang'];
+  const user = { role: 'manager', site: hyundai, allowedSites: [hyundai, byd] };
+  assert.deepEqual(dealershipSelection([], user), {
+    sites: [byd, hyundai], scopes: [southMorangCluster, byd, hyundai], defaultScope: southMorangCluster,
+  });
+  for (const site of southMorangSites) {
+    assert.deepEqual(dealershipSelection(directory, { ...user, site, allowedSites: [site] }), {
+      sites: [site], scopes: [site], defaultScope: site,
+    });
+  }
+  const { RooftopOptions } = load('components/ui/RooftopOptions.tsx', {}, {
+    '@/lib/auth': { useAuth: () => ({ user, locations: directory }) },
+  });
+  assert.deepEqual(RooftopOptions({}).props.children[1].map(option => option.props.value), [southMorangCluster, byd, hyundai]);
+  assert.deepEqual(RooftopOptions({ allowAll: false }).props.children[1].map(option => option.props.value), [byd, hyundai]);
+  const admin = dealershipSelection(directory, { role: 'super_admin', site: 'All Locations', allowedSites: ['*'] });
+  assert.equal(admin.defaultScope, 'All Locations');
+  assert.deepEqual(admin.scopes.slice(0, 3), [southMorangCluster, byd, hyundai]);
+  assert.ok(admin.scopes.includes('South Morang Kia'));
+  assert.ok(!isSpecificDealership(southMorangCluster));
+});
+
 test('pagination keeps current rows during refresh and hides results from a previous filter', async () => {
   const { hookHarness, fakeTimers } = require('./helpers/hook-harness.cjs');
   const harness = hookHarness(), timers = fakeTimers(), window = new EventTarget();
@@ -434,7 +459,7 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
   const harness = hookHarness(), window = new EventTarget();
   window.location = { href: 'https://floor.test/' };
   window.setInterval = () => 0;
-  const mocks = { react: harness.react, '@/lib/auth': { useAuth: () => ({ user: { role: 'manager' } }) } };
+  const mocks = { react: harness.react, '@/lib/auth': { useAuth: () => ({ user: { role: 'manager' }, locations: [] }) } };
   mocks['@/components/views/SalesWorkspace'] = { MySalesDay: () => null, TeamActivity: () => null };
   mocks['@/components/views/DailyOversight'] = { DailyOversight: () => null };
   mocks['@/components/views/AppraisalCentre'] = { AppraisalCentre: () => null };

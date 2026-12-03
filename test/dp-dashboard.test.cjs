@@ -23,7 +23,7 @@ test('changing a DP financial scope hides prior results and ignores a late respo
  const empty=()=>null,modules=Object.fromEntries(['DpSales','DpInventory','DpBenchmark','DpService','DpKpi','DpHealth'].map(name=>[name,empty]));
  const {DealerPrincipalDashboard}=load('components/dp/DealerPrincipalDashboard.tsx',{
   react:harness.react,'@/lib/auth':{useAuth:()=>({user})},'@/lib/api':{},'@/lib/dp-dashboard':{dpApi:{summary:(params,options)=>new Promise(resolve=>pending.push({params,options,resolve}))},dpNumber:String,dpMoney:String},
-  '@/lib/use-refresh-on-resume':{useRefreshOnResume(){}},'@/lib/use-paginated-query':{},'@/lib/use-dialog':{},'@/components/ui/QueryStatus':{QueryStatus:empty},'@/components/ui/Pagination':{},
+  '@/lib/use-refresh-on-resume':{useRefreshOnResume(){}},'@/lib/use-paginated-query':{},'@/lib/use-dialog':{},'@/components/ui/QueryStatus':{QueryStatus:empty},'@/components/ui/Pagination':{},'@/components/ui/RooftopOptions':{RooftopOptions:empty},
   './DpModules':modules,'./DpControls':{DpSettingsForm:empty,DpServiceForm:empty},
  },{window:{setInterval:()=>1,addEventListener(){},removeEventListener(){}},clearInterval(){},document:{visibilityState:'visible'}});
  const render=()=>harness.render(()=>DealerPrincipalDashboard({rooftop,onRooftopChange(){},onOpenLead(){},onOpenVehicle(){}}));render();pending[0].resolve({data:fixture('Site A')});await tick();let tree=render();

@@ -14,6 +14,7 @@ const text = node => Array.isArray(node) ? node.map(text).join(' ') : node?.prop
 const defaultMocks = (harness, queryData = []) => ({
   react: harness.react,
   '@/lib/auth': { useAuth: () => ({ user: { role: 'sales_manager' } }) },
+  '@/lib/locations': load('lib/locations.ts'),
   '@/lib/api': { fetchApi: async () => ({ success: true, data: [] }) },
   '@/lib/crm-report': { crmQuery: () => '', exportCrmReport: () => {}, priorityLeads: () => {}, rateText: () => '' },
   '@/lib/use-refresh-on-resume': { useRefreshOnResume: () => {} },

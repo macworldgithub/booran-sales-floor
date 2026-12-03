@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchApi, leadApi } from '@/lib/api';
 import { TradeInSettings, TradeOpportunity, ServiceBooking, LostTradeCall, tradeInApi } from '@/lib/trade-in';
 import { Lead } from '@/lib/types';
+import { isSpecificDealership } from '@/lib/locations';
 import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryStatus } from '@/components/ui/QueryStatus';
@@ -46,7 +47,7 @@ function Invitations({ rooftop, onShowAppraisal }: { rooftop: string; onShowAppr
 }
 function Automation({ rooftop }: { rooftop: string }) {
   const [settings,setSettings] = useState<TradeInSettings | null>(null), [error,setError] = useState(''), [notice,setNotice] = useState(''), [busy,setBusy] = useState(false);
-  const specific = !!rooftop && rooftop !== 'All Locations';
+  const specific = isSpecificDealership(rooftop);
   useEffect(() => {
     if (!specific) return;
     let active = true;

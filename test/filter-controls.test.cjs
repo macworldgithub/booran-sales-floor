@@ -33,6 +33,7 @@ function mountView(filename, name) {
   };
   const mocks = {
     '@/lib/phone-display': require('../lib/phone-display.ts'),
+    '@/lib/locations': require('../lib/locations.ts'),
     '@/lib/lead-sources': { leadSources: (() => { const module = { exports: {} }; new Function('module', 'exports', ts.transpileModule(readFileSync('lib/lead-sources.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(module, module.exports); return module.exports.leadSources; })() },
     '@/components/customer/HoldingCost': { HoldingCostValue: () => null },
     '@/components/customer/EngagementIndicator': { EngagementIndicator: () => null, InventoryEngagementSummary: () => null },
