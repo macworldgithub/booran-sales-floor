@@ -42,6 +42,7 @@ export type HoldingCostBreakdown = { policyVersion: string; annualRate: number; 
   carsalesLeads: number; driveLeads: number; carsalesRate: number; driveRate: number; carsalesCost: number; driveCost: number; leadCharges: number; total: number | null;
   computedAt: string; leadDataCheckedAt: string | null; warnings: string[]; segments: { source: string; type: string; count: number }[] };
 export type VehicleEngagementSummary = { activeProspects: number; buying: number; losing: number; neutral: number };
+export type ProspectAppointmentPreview = { title: string; due_at: string; status: string };
 export interface Lead {
   engagement?: ProspectEngagement | null;
   quick_walk_in?: boolean;
@@ -50,6 +51,7 @@ export interface Lead {
   followup_days?: string[];
   next_action?: { title: string; due_at: string; recorded_at: string; author: string; status?: 'open' | 'completed' | 'awaiting_approval' } | null;
   next_action_review?: { id: string; status: string; due_at: string; title: string; requested_name: string; notes?: string } | null;
+  next_appointment?: ProspectAppointmentPreview;
   communication_consent?: { opted_out: boolean; reason: string; changed_at: string };
   consent_review?: { id: string; status: string; opt_out: boolean; reason: string; requested_name: string };
   opted_out?: boolean;

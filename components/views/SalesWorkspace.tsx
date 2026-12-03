@@ -9,6 +9,7 @@ import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
 import { QueryStatus } from '@/components/ui/QueryStatus';
 import { Pagination } from '@/components/ui/Pagination';
+import { ProspectNotesTrigger } from '@/components/customer/ProspectNotesTrigger';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
 const link = 'text-sm font-semibold text-blue-700 hover:underline';
@@ -140,10 +141,10 @@ export function MySalesDay({ rooftop, leads, appointments, onOpenLead, onOpenSms
     <div className="grid gap-4 xl:grid-cols-2">
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">My active leads</h3><button type="button" onClick={() => onNavigate('leads')} className={link}>Open my leads</button></div>
-        {leads.slice(0, 5).map(lead => <button type="button" key={lead._id} onClick={() => onOpenLead(lead)} className="block w-full rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50">
+        {leads.slice(0, 5).map(lead => <ProspectNotesTrigger key={lead._id} prospect={lead} onOpen={() => onOpenLead(lead)} className="block w-full rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50">
           <span className="block break-words text-sm font-semibold">{lead.name || lead.customer_name}</span>
           <span className="text-xs capitalize text-slate-600">{lead.status.replaceAll('_', ' ')} · {lead.dealership}</span>
-        </button>)}
+        </ProspectNotesTrigger>)}
         {!leads.length && <p className={muted}>You have no active leads.</p>}
       </section>
       <section className={`${card} space-y-3`}>

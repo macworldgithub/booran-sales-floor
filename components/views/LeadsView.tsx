@@ -1,6 +1,7 @@
 'use client';
 import { leadSources } from '@/lib/lead-sources';
 import { EngagementIndicator } from '@/components/customer/EngagementIndicator';
+import { ProspectNotesTrigger } from '@/components/customer/ProspectNotesTrigger';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
 import { VirtualYardCsvUpload } from '@/components/customer/VirtualYardCsvUpload';
 
@@ -114,7 +115,7 @@ export function LeadsView({
   const [sort, setSort] = useState('created_at:desc');
   const { data: leads, pagination, isLoading, isRefreshing, error, refresh: fetchLeads } = usePaginatedQuery(
     leadApi.getLeads,
-    { page: currentPage, limit: pageSize, search: searchQuery.trim(), status: statusFilter,
+    { page: currentPage, limit: pageSize, search: searchQuery.trim(), status: statusFilter, notesPreview: 'true',
     dealership: rooftopFilter, source, assignment, ...(missingContact ? { missingContact: 'true' } : {}), owner:ownerFilter.trim(), ...(assignedStaff && { ownerId: assignedStaff.id }), sortBy: sort.split(':')[0], sortOrder: sort.split(':')[1] },
     setCurrentPage,
   );
@@ -311,6 +312,7 @@ export function LeadsView({
               return (
               <div
                 key={lead._id}
+                data-prospect-row
                 onClick={() => onSelectLead(lead)}
                 className={`p-3.5 space-y-2.5 active:bg-slate-50 transition-colors cursor-pointer ${
                   highlight ? highlight.mobileClass : ''
@@ -323,9 +325,9 @@ export function LeadsView({
                       {lead.initials || 'PR'}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900 text-sm truncate">
+                      <ProspectNotesTrigger prospect={lead} onOpen={() => onSelectLead(lead)} className="block max-w-full truncate text-left text-sm font-bold text-slate-900 hover:underline">
                         {lead.name || lead.customer_name}
-                      </p>
+                      </ProspectNotesTrigger>
                       <p className="text-[10px] text-slate-400 font-mono truncate">
                         {lead.deal_id || 'CRM-LEAD'}
                       </p>
@@ -440,9 +442,9 @@ export function LeadsView({
                           {lead.initials || 'PR'}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-900 truncate">
+                          <ProspectNotesTrigger prospect={lead} onOpen={() => onSelectLead(lead)} className="block max-w-full truncate text-left font-bold text-slate-900 hover:underline">
                             {lead.name || lead.customer_name}
-                          </p>
+                          </ProspectNotesTrigger>
                           <p className="text-[10px] text-slate-400 font-mono truncate">
                             {lead.deal_id || 'CRM-LEAD'}
                           </p>

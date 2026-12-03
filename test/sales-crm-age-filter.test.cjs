@@ -29,6 +29,7 @@ const defaultMocks = (harness, queryData = []) => ({
   '@/lib/use-dialog': { useDialog: () => ({ current: null }) },
   '@/components/ui/QueryStatus': { QueryStatus: () => null },
   '@/components/ui/Pagination': { Pagination: () => null },
+  '@/components/customer/ProspectNotesTrigger': { ProspectNotesTrigger: () => null },
   'lucide-react': new Proxy({}, { get: () => () => null }),
 });
 

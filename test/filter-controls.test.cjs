@@ -35,6 +35,7 @@ function mountView(filename, name) {
     '@/lib/lead-sources': { leadSources: (() => { const module = { exports: {} }; new Function('module', 'exports', ts.transpileModule(readFileSync('lib/lead-sources.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(module, module.exports); return module.exports.leadSources; })() },
     '@/components/customer/HoldingCost': { HoldingCostValue: () => null },
     '@/components/customer/EngagementIndicator': { EngagementIndicator: () => null, InventoryEngagementSummary: () => null },
+    '@/components/customer/ProspectNotesTrigger': { ProspectNotesTrigger: () => null },
     '@/components/customer/BulkLeadAssignment': { BulkLeadAssignment: () => null },
     '@/components/customer/VirtualYardCsvUpload': { VirtualYardCsvUpload: () => null },
     '@/lib/crm-updates': { needsActionToday: () => true },

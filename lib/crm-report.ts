@@ -1,5 +1,6 @@
 import {fetchApi} from './api';
 import type {Lead} from './types';
+import type {ProspectPreview} from './prospect-preview';
 export type Rate={numerator:number;denominator:number;value:number|null};
 export type CrmMetrics={leads:number;contacted:number;appointments:number;confirmedAppointments:number;shows:number;sales:number;firstResponse:{medianMinutes:number|null;samples:number;internetUnder5:Rate};contactRate:Rate;appointmentRate:Rate;showRate:Rate;closeRate:Rate;conversion:Rate;videosSent:number};
 export type CrmReport={window:{from:string;to:string;asOf:string;previousFrom:string;timezone:string};computedAt:string;settings:{firstResponseMinutes:number;followUpHours:number;conversionTarget:number;monthlyTarget:number};metrics:CrmMetrics;previous:CrmMetrics;
@@ -7,7 +8,7 @@ export type CrmReport={window:{from:string;to:string;asOf:string;previousFrom:st
   operations:{active:number;unactioned:number;overdue:number;opportunities:number;atRisk:number;inPlay:number;handled:number;stepIns7d:number};
   engagement:{videoMessages:number;videoViewRate:Rate;emailOpenRate:null;websiteSignalsAvailable:boolean;deliveredMessages:number};
   segments:Record<string,({name:string}&CrmMetrics)[]>;definitions:Record<string,string>;dataQuality:Record<string,number>};
-export type PriorityLead={lead:Lead;state:string;reasons:{key:string;text:string;next:string;weight:number}[];intent:string[];score:number;suggestedNext:string;key:string;handled:boolean;revision:number|null;
+export type PriorityLead={lead:Lead;notesPreview?:ProspectPreview;state:string;reasons:{key:string;text:string;next:string;weight:number}[];intent:string[];score:number;suggestedNext:string;key:string;handled:boolean;revision:number|null;
   firstResponse:{targetMinutes:number;breached:boolean;dueAt:string|null;ageMinutes:number|null};lastContactAt:string|null;minutesSinceContact:number|null;
   signals:Record<string,number|boolean|null>;appointments:{id:string;when:string;status:string;confirmed:boolean;shownAt?:string}[];deals:{id:string;appointmentId:string|null}[]};
 export const crmQuery=(params:Record<string,string|number>)=>new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)])).toString();

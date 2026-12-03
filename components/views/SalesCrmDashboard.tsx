@@ -10,6 +10,7 @@ import {Lead} from '@/lib/types';
 import {QueryStatus} from '@/components/ui/QueryStatus';
 import {Pagination} from '@/components/ui/Pagination';
 import {useDialog} from '@/lib/use-dialog';
+import {ProspectNotesTrigger} from '@/components/customer/ProspectNotesTrigger';
 const field='min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900';
 const button='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 const primary=button+' !border-blue-700 !bg-blue-700 !text-white hover:!bg-blue-800';
@@ -29,7 +30,7 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
   const key=JSON.stringify(params),data=report?.key===key?report.data:null;
   const refresh=useCallback(()=>setRevision(value=>value+1),[]);
   useRefreshOnResume(refresh);
-  const rows=usePaginatedQuery(priorityLeads,{...params,filter,page,limit:10,search,handled:String(handled)},setPage);
+  const rows=usePaginatedQuery(priorityLeads,{...params,filter,page,limit:10,search,handled:String(handled),notesPreview:'true'},setPage);
   const [people,setPeople]=useState<{id:string;name:string}[]>([]);
   const customerRequest=useRef<AbortController|null>(null),[customerError,setCustomerError]=useState('');
   useEffect(()=>()=>customerRequest.current?.abort(),[key]);
@@ -127,8 +128,8 @@ function Kpi({title,value,detail,current,previous,lower=false,onClick}:{title:st
 }
 export function PriorityCard({row,manager,table,onOpenLead,onSms,onBook,onAction}:{row:PriorityLead;manager:boolean;table:boolean;onOpenLead:(lead:Lead)=>void;onSms:(lead:Lead)=>void;onBook?:Props['onBookAppointment'];onAction:(action:string)=>void}){
   const lead=row.lead;
-  return <article className={'min-w-0 rounded-xl border bg-white p-4 '+(row.state==='at_risk'?'border-red-200':row.state==='opportunities'?'border-emerald-200':'border-blue-100')+(table?' lg:grid lg:grid-cols-4 lg:gap-4':' space-y-3')}>
-    <div className="min-w-0"><button className="text-left font-bold text-slate-900 hover:underline" onClick={()=>onOpenLead(lead)}>{lead.name}</button><p className="break-words text-xs text-slate-500">{lead.vehicle || [lead.make,lead.model].filter(Boolean).join(' ') || 'Vehicle not recorded'}</p><p className="mt-1 text-xs text-slate-500">{lead.owner_name || 'Unassigned'} · {lead.source || 'Source unknown'}</p></div>
+  return <article data-prospect-row className={'min-w-0 rounded-xl border bg-white p-4 '+(row.state==='at_risk'?'border-red-200':row.state==='opportunities'?'border-emerald-200':'border-blue-100')+(table?' lg:grid lg:grid-cols-4 lg:gap-4':' space-y-3')}>
+    <div className="min-w-0"><ProspectNotesTrigger prospect={{ ...(row.notesPreview || lead), name: lead.name, dealership: lead.dealership, owner_name: lead.owner_name }} className="text-left font-bold text-slate-900 hover:underline" onOpen={()=>onOpenLead(lead)}/><p className="break-words text-xs text-slate-500">{lead.vehicle || [lead.make,lead.model].filter(Boolean).join(' ') || 'Vehicle not recorded'}</p><p className="mt-1 text-xs text-slate-500">{lead.owner_name || 'Unassigned'} · {lead.source || 'Source unknown'}</p></div>
     <div className="mt-2 space-y-1 lg:mt-0"><span className={'inline-block rounded-md border px-2 py-1 text-[11px] font-bold uppercase '+tones[row.state]}>{row.state==='opportunities'?'Hot opportunity':label(row.state)}</span>{row.handled&&<span className="ml-2 text-xs text-slate-500">Handled</span>}<p className="text-xs text-slate-500">Last contact: {age(row.minutesSinceContact)}</p>{row.state!=='inactive'&&row.firstResponse.breached&&<p className="flex items-center gap-1 text-xs font-semibold text-red-700"><Clock3 size={12}/>SLA breached · lead age {age(row.firstResponse.ageMinutes)}</p>}</div>
     <div className="mt-3 rounded-xl bg-slate-50 p-3 lg:mt-0"><p className={'text-xs font-bold '+(row.reasons.length?'text-red-700':'text-emerald-700')}>{row.reasons[0]?.text || row.intent.join(' · ') || (row.state==='inactive'?'Lead age over 60 days · inactive':'Follow-up in progress')}</p>{row.suggestedNext&&<p className="mt-1 text-xs text-slate-600"><strong>Next step: </strong>{row.suggestedNext}</p>}</div>
     <div className="mt-3 flex flex-wrap gap-2 lg:mt-0">

@@ -152,7 +152,8 @@ function BooranSalesFloorApp() {
     updateSelectedRooftop(rooftop);
   };
 
-  const loadDashboardInventory = activeTab === 'today' && !salesOnly;
+  const onDashboard = activeTab === 'today';
+  const loadDashboardInventory = onDashboard && !salesOnly;
 
   // Fetch initial telemetry
   const loadInitialData = useCallback(async () => {
@@ -163,7 +164,7 @@ function BooranSalesFloorApp() {
     const version = ++loadVersion.current;
     try {
       const [leadsRes, vehiclesRes, actionsRes, apptsRes, summaryRes] = await Promise.all([
-        leadApi.getLeads({ limit: 30, dealership: selectedRooftop, attention: 'true' }).catch(() => ({ success: false, data: [] })),
+        leadApi.getLeads({ limit: 30, dealership: selectedRooftop, attention: 'true', ...(onDashboard && { notesPreview: 'true' }) }).catch(() => ({ success: false, data: [] })),
         loadDashboardInventory ? inventoryApi.getVehicles({ limit: 30, rooftop: selectedRooftop }).catch(() => ({ success: false, data: [] })) : { success: true, data: [] },
         loadDashboardInventory ? inventoryApi.getActionItems({ limit: 30, rooftop: selectedRooftop }).catch(() => ({ success: false, data: [] })) : { success: true, data: [] },
         appointmentApi.getAppointments({ rooftop: selectedRooftop, limit: 30, ...localDayRange(today) }).catch(() => ({ success: false, data: [] })),
@@ -193,7 +194,7 @@ function BooranSalesFloorApp() {
     } finally {
       if (version === loadVersion.current) setIsInitialLoading(false);
     }
-  }, [departmentRole, loadDashboardInventory, selectedRooftop, today]);
+  }, [departmentRole, loadDashboardInventory, onDashboard, selectedRooftop, today]);
 
   useRefreshOnResume(loadInitialData);
 

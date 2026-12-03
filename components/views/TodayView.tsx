@@ -1,6 +1,7 @@
 'use client';
 import { HoldingCostValue } from '@/components/customer/HoldingCost';
 import { InventoryEngagementSummary } from '@/components/customer/EngagementIndicator';
+import { ProspectNotesTrigger } from '@/components/customer/ProspectNotesTrigger';
 
 import React, { useState } from 'react';
 import {
@@ -221,6 +222,7 @@ export function TodayView({
               {urgentLeads.map((lead) => (
                 <div
                   key={lead._id}
+                  data-prospect-row
                   className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/60 rounded-xl px-2 transition-colors"
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
@@ -229,9 +231,9 @@ export function TodayView({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <ProspectNotesTrigger prospect={lead} onOpen={() => onSelectLead(lead)} className="max-w-full truncate text-left text-xs font-bold text-slate-900 hover:underline">
                           {lead.name || lead.customer_name}
-                        </span>
+                        </ProspectNotesTrigger>
                         <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-red-100 text-red-800 uppercase font-mono">
                           {lead.status.replace('_', ' ')}
                         </span>
