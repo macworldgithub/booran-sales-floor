@@ -55,3 +55,24 @@ test('notification cards show real reply previews and open the selected conversa
   await nodes(tree).find(node => node.type === 'button' && text(node) === 'Mark all SMS replies read').props.onClick(); assert.equal(all, 1);
   nodes(tree).find(node => node.type === 'input').props.onChange({ target: { checked: false } }); assert.equal(unread, false);
 });
+
+test('new assignments identify the customer and can be opened or dismissed from notifications', async t => {
+  const harness = hookHarness(); t.after(() => harness.cleanup());
+  const { NotificationCenterModal } = load('components/modals/NotificationCenterModal.tsx', { react: harness.react, '@/lib/use-dialog': { useDialog() { return { current: null }; } } });
+  const read = [], opened = [];
+  const assignment = { _id: 'new-assignment', lead_id: 'customer-id', customer: 'New Buyer', title: 'New lead assigned', dealership: 'BYD South Morang', assigned_by_name: 'The Allocator', createdAt: '2026-12-03T00:00:00Z' };
+  const props = { isOpen: true, summary: null, onClose() {}, onNavigateTab() {}, onReadAllNotifications: async () => {},
+    assignments: { items: [assignment], total: 1, read: async id => { read.push(id); } }, onOpenAssignment: async row => { opened.push(row.lead_id); } };
+  const render = () => harness.render(() => NotificationCenterModal(props));
+  const text = node => Array.isArray(node) ? node.map(text).join(' ') : node?.props ? text(node.props.children) : String(node ?? '');
+  let tree = render();
+  assert.match(text(tree), /New assignments\s*\(\s*1\s+unread\)/);
+  assert.match(text(tree), /New Buyer/);
+  assert.match(text(tree), /The Allocator/);
+  assert.equal(nodes(tree).find(node => node.type === 'button' && text(node) === 'Mark All as Read').props.disabled, false);
+  await nodes(tree).find(node => node.props?.['aria-label'] === 'Mark as read: New Buyer').props.onClick();
+  assert.deepEqual(read, ['new-assignment']);
+  tree = render();
+  await nodes(tree).find(node => node.type === 'button' && text(node).includes('Open customer')).props.onClick();
+  assert.deepEqual(opened, ['customer-id']);
+});

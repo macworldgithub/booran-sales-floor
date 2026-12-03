@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchApi } from './api';
 import { useRefreshOnResume } from './use-refresh-on-resume';
-export type ManagerNoteAlert = { _id: string; lead_id: string; title: string; dealership: string; createdAt: string; appraisal_id?: string };
-export function useManagerNoteAlerts(rooftop: string, accountId: string, kind: 'manager_note' | 'trade_valuation_approved' = 'manager_note') {
+export type LeadAlert = { _id: string; lead_id: string; title: string; dealership: string; createdAt: string; appraisal_id?: string; customer?: string; assigned_by_name?: string };
+export function useManagerNoteAlerts(rooftop: string, accountId: string, kind: 'manager_note' | 'trade_valuation_approved' | 'lead_assignment' = 'manager_note') {
   const scope = JSON.stringify([rooftop, accountId]);
-  const [stored, setStored] = useState<{ scope: string; items: ManagerNoteAlert[]; total: number } | null>(null);
+  const [stored, setStored] = useState<{ scope: string; items: LeadAlert[]; total: number } | null>(null);
   const [revision, setRevision] = useState(0), [error, setError] = useState('');
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useRefreshOnResume(refresh);
@@ -18,7 +18,7 @@ export function useManagerNoteAlerts(rooftop: string, accountId: string, kind: '
   useEffect(() => {
     if (!accountId) return;
     const controller = new AbortController(); setError('');
-    fetchApi<ManagerNoteAlert[]>(`/lead-alerts?kind=${kind}&unread=true&limit=10&rooftop=` + encodeURIComponent(rooftop), { signal: controller.signal })
+    fetchApi<LeadAlert[]>(`/lead-alerts?kind=${kind}&unread=true&limit=10&rooftop=` + encodeURIComponent(rooftop), { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted && result.data) setStored({ scope, items: result.data, total: result.pagination?.total || 0 }); })
       .catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();

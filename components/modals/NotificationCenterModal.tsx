@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { X, Bell, MessageSquare } from 'lucide-react';
 import type { SmsReplyFeed, SmsReplyNotification } from '@/lib/sms-notifications';
 import type { TradeInAlert } from '@/lib/use-trade-in-alerts';
-import type { ManagerNoteAlert } from '@/lib/use-manager-note-alerts';
+import type { LeadAlert } from '@/lib/use-manager-note-alerts';
 
 interface NotificationCenterModalProps {
   summary: UnifiedSummary | null;
@@ -32,14 +32,16 @@ interface NotificationCenterModalProps {
   tradeError?: string;
   onOpenTradeAlert?: (alert: TradeInAlert) => Promise<void>;
   onReadTradeAlert?: (id: string) => Promise<void>;
-  managerNotes?: ManagerNoteAlert[];
+  managerNotes?: LeadAlert[];
   managerNoteTotal?: number;
   managerNoteError?: string;
-  onOpenManagerNote?: (alert: ManagerNoteAlert) => Promise<void>;
+  onOpenManagerNote?: (alert: LeadAlert) => Promise<void>;
   onReadManagerNote?: (id: string) => Promise<void>;
-  approvedTrades?: ManagerNoteAlert[];
-  onOpenApprovedTrade?: (alert: ManagerNoteAlert) => Promise<void>;
+  approvedTrades?: LeadAlert[];
+  onOpenApprovedTrade?: (alert: LeadAlert) => Promise<void>;
   onReadApprovedTrade?: (id: string) => Promise<void>;
+  assignments?: { items: LeadAlert[]; total: number; error: string; read: (id: string) => Promise<void> };
+  onOpenAssignment?: (alert: LeadAlert) => Promise<void>;
 }
 
 export function NotificationCenterModal({
@@ -52,6 +54,7 @@ export function NotificationCenterModal({
   tradeAlerts = [], tradeError, onOpenTradeAlert, onReadTradeAlert,
   managerNotes = [], managerNoteTotal = 0, managerNoteError, onOpenManagerNote, onReadManagerNote,
   approvedTrades = [], onOpenApprovedTrade, onReadApprovedTrade,
+  assignments, onOpenAssignment,
 }: NotificationCenterModalProps) {
   const dialogRef = useDialog(isOpen, onClose);
   const [busy, setBusy] = useState(''), [actionError, setActionError] = useState('');
@@ -91,11 +94,24 @@ export function NotificationCenterModal({
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto flex-1">
-          {onReadAllNotifications && <button type="button" disabled={Boolean(busy) || !Boolean(managerNoteTotal || approvedTrades.length || tradeAlerts.length || sms?.unreadCount || notifications.length)}
+          {onReadAllNotifications && <button type="button" disabled={Boolean(busy) || !Boolean(assignments?.total || managerNoteTotal || approvedTrades.length || tradeAlerts.length || sms?.unreadCount || notifications.length)}
             onClick={() => run('all-notifications', onReadAllNotifications)}
             className="min-h-11 rounded-lg border border-blue-200 px-3 text-xs font-bold text-blue-800 disabled:opacity-50">
             {busy === 'all-notifications' ? 'Marking read…' : 'Mark All as Read'}
           </button>}
+          {assignments?.error && <p role="alert" className="text-sm text-red-700">Unable to load assignments. <button type="button" className="font-semibold underline" onClick={onRefresh}>Retry</button></p>}
+          {assignments && assignments.total > 0 && onOpenAssignment && <section aria-label="New assignments" className="space-y-2">
+            <h4 className="text-sm font-bold">New assignments ({assignments.total} unread)</h4>
+            {assignments.items.map(alert => <div key={alert._id} className="rounded-xl border border-blue-200 bg-blue-50">
+              <button type="button" disabled={Boolean(busy)} className="min-h-11 w-full px-3 pt-3 text-left" onClick={() => run(alert._id, () => onOpenAssignment(alert))}>
+                <span className="block break-words text-sm font-semibold">{alert.title} · {alert.customer || 'Customer'}</span>
+                <span className="mt-1 block break-words text-xs text-slate-700">{alert.dealership}{alert.assigned_by_name ? ` · Assigned by ${alert.assigned_by_name}` : ''} · {new Date(alert.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne' })}</span>
+                <span className="mt-1 block text-xs font-bold text-blue-800">Open customer</span>
+              </button>
+              {markRead(alert._id, alert.customer || alert.title, assignments.read)}
+            </div>)}
+            {assignments.total > assignments.items.length && <p className="text-xs text-slate-600">Showing the latest {assignments.items.length} unread assignments.</p>}
+          </section>}
           {managerNoteError && <p role="alert" className="text-sm text-red-700">{managerNoteError}</p>}
           {!!managerNoteTotal && <section aria-label="Manager note notifications" className="space-y-2">
             <h4 className="text-sm font-bold">Manager note changes ({managerNoteTotal} unread)</h4>
