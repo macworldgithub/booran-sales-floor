@@ -43,10 +43,13 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
   const [shots, setShots] = useState<Shot[]>(() => (Object.keys(labels) as Angle[]).map(section => ({ section, photos: [], notes: '' })));
   const [step, setStep] = useState(0), [angle, setAngle] = useState(0);
   const [notes, setNotes] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const uploadInFlight = useRef(false);
   const requestId = useRef('');
   const identifiedVin = useRef('');
   const shot = shots[angle];
   const photoCount = shots.reduce((count, section) => count + section.photos.length, 0);
+  const anglesCaptured = shots.filter(section => section.photos.length > 0).length;
   const base = `/leads/${encodeURIComponent(lead?._id || '')}/appraisals`;
   useEffect(() => {
     if (!initialLeadId) return;
@@ -109,7 +112,16 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
       else update({ analysis: 'unavailable' });
     }).catch(() => update({ analysis: 'unavailable' }));
   }
+  async function attachPhoto(file: File) {
+    if (uploadInFlight.current || !lead || shot.photos.length >= 2) return;
+    uploadInFlight.current = true;
+    setUploading(true); setError('');
+    try { await capture(file); }
+    catch (reason) { setError((reason as Error).message); }
+    finally { uploadInFlight.current = false; setUploading(false); }
+  }
   async function submit() {
+    if (!photoCount || uploadInFlight.current) return;
     if (!notes.trim() && !shots.some(item => item.photos.some(photo => photo.suggestion) || item.notes.trim())) {
       throw new Error('Review the photos and add condition notes before submitting.');
     }
@@ -209,27 +221,30 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         </div>
       </>}
       {step === 2 && <>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p role="status" className="text-sm text-slate-600">{photoCount ? `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} attached` : 'Attach at least one photo to continue.'}</p>
-          <button className={`${button} bg-blue-800`} type="button" disabled={!photoCount} onClick={() => { setError(''); setStep(3); }}>Continue to review</button>
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
+          <p className="text-xs font-semibold text-blue-800">Photo {angle + 1} of {shots.length}</p>
+          <h3 className="text-lg font-bold">{labels[shot.section]}</h3>
+          <p role="status" className="mt-1 text-sm text-slate-700">{anglesCaptured} of {shots.length} angles photographed · {photoCount} {photoCount === 1 ? 'photo' : 'photos'} attached</p>
+          <progress className="mt-2 block h-2 w-full accent-blue-800" aria-label="Angles photographed" max={shots.length} value={anglesCaptured} />
         </div>
-        <nav className="flex flex-wrap gap-2" aria-label="Walk-around photos">{shots.map((item, index) => <button key={item.section} type="button" className={index === angle ? button : 'rounded border px-2 py-1'} onClick={() => setAngle(index)}>{labels[item.section]} {item.photos.length ? '✓' : ''}</button>)}</nav>
-        <h3 className="font-semibold">Photo {angle + 1} of {shots.length} · {labels[shot.section]}</h3>
+        <nav className="flex flex-wrap gap-2" aria-label="Walk-around photos">{shots.map((item, index) => <button key={item.section} type="button" aria-current={index === angle ? 'step' : undefined} className={index === angle ? button : 'min-h-11 rounded border px-2 py-1'} onClick={() => setAngle(index)}>{labels[item.section]} {item.photos.length ? '✓' : ''}</button>)}</nav>
         <div className="grid gap-2 sm:grid-cols-2">
           {(['Choose from gallery', 'Take a photo'] as const).map((label, index) => <label key={label} className="block min-w-0">{label}
-            <input type="file" accept="image/*,.jpg,.jpeg" capture={index === 1 ? 'environment' : undefined} className={field}
-              disabled={shot.photos.length >= 2} onChange={event => {
-                const file = event.target.files?.[0]; event.target.value = ''; if (file) void run(() => capture(file));
+            <input type="file" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp" capture={index === 1 ? 'environment' : undefined} className={field}
+              disabled={uploading || shot.photos.length >= 2} onChange={event => {
+                const file = event.target.files?.[0]; event.target.value = ''; if (file) void attachPhoto(file);
               }} />
           </label>)}
         </div>
+        {uploading && <p role="status" className="text-sm text-blue-800">Uploading photo… You can continue through the angles.</p>}
         <div className="flex flex-wrap gap-3">{shot.photos.map(photo => <div key={photo.id} className="max-w-56 space-y-2 text-sm">
           <img alt={labels[shot.section]} src={`/api/leads/${encodeURIComponent(lead!._id)}/media/${photo.id}/content`} className="h-28 w-44 rounded object-cover" />
           {photo.suggestion && <p>{photo.suggestion}</p>}<button type="button" className="underline" onClick={() => setShot({ photos: shot.photos.filter(item => item.id !== photo.id) })}>Remove</button>
         </div>)}</div>
         <label className="block">Condition notes<textarea className={field} maxLength={2000} value={shot.notes} onChange={event => setShot({ notes: event.target.value })} /></label>
-        <div className="flex flex-wrap gap-3"><button className="underline" type="button" onClick={() => angle ? setAngle(angle - 1) : setStep(1)}>Back</button>
-          {angle < shots.length - 1 && <button className={button} type="button" onClick={() => setAngle(angle + 1)}>Next angle</button>}
+        <div className="flex flex-wrap gap-3"><button className="min-h-11 underline" type="button" disabled={uploading && angle === 0} onClick={() => angle ? setAngle(angle - 1) : setStep(1)}>Back</button>
+          {angle < shots.length - 1 && <button className={`${button} bg-blue-800`} type="button" onClick={() => setAngle(angle + 1)}>{shot.photos.length ? 'Next photo' : 'Skip angle'}</button>}
+          <button className={angle === shots.length - 1 ? `${button} bg-blue-800` : 'min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold text-blue-900'} type="button" onClick={() => setStep(3)}>Review trade-in</button>
         </div>
       </>}
       {step === 3 && <>
@@ -253,7 +268,9 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
               ? 'Photo analysis is in progress. You can add your assessment now.'
               : 'AI analysis unavailable. Record your own assessment.'}</p>}</div>
         <label className="block">Staff condition notes for valuers<textarea className={field} maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-        <div className="flex gap-3"><button className="underline" type="button" onClick={() => setStep(2)}>Back</button><button className={button} type="button" onClick={() => run(submit)}>Submit for valuation</button></div>
+        {uploading && <p role="status" className="text-sm text-blue-800">Uploading photo… It will appear here when ready.</p>}
+        {!uploading && !photoCount && <p className="text-sm text-amber-900">Add at least one photo before submitting for valuation.</p>}
+        <div className="flex flex-wrap gap-3"><button className="min-h-11 underline" type="button" onClick={() => setStep(2)}>Back to photos</button><button className={`${button} bg-blue-800`} type="button" disabled={uploading || !photoCount} onClick={() => run(submit)}>Submit for valuation</button></div>
       </>}
     </fieldset>
     {busy && !checkingVehicle && <p role="status" className="text-sm">Working…</p>}

@@ -3,6 +3,7 @@ import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
 import { useSmsNotifications } from '@/lib/use-sms-notifications';
 import { useTradeInAlerts } from '@/lib/use-trade-in-alerts';
 import { useManagerNoteAlerts } from '@/lib/use-manager-note-alerts';
+import { TradePriceBanner } from '@/components/customer/TradePriceBanner';
 import { localDate, localDayRange } from '@/lib/dates';
 import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
 import { DailyOversight } from '@/components/views/DailyOversight';
@@ -263,6 +264,7 @@ function BooranSalesFloorApp() {
 
         {/* View Container */}
         <main id="main-content" tabIndex={-1} className="app-main flex-1 overflow-x-hidden">
+          {showNotifications && user?.canAllocate && <TradePriceBanner key={user.id} />}
           {assignments.total > 0 && <section aria-label="Assigned to you" className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-950">
             <div role="status" className="min-w-0 break-words text-sm">
               <p className="font-bold">{assignments.total === 1 ? '1 new assignment' : `${assignments.total} new assignments`} for you</p>

@@ -100,7 +100,12 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [partnerPage, setPartnerPage] = useState(1), [hasMorePartners, setHasMorePartners] = useState(false);
   const requestId = useRef<string>('');
+  const priceReview = useRef<HTMLElement>(null);
   const [valueAmount,setValueAmount] = useState(''), [buffer,setBuffer] = useState('0');
+  const canReview = !['archived', 'traded', 'lost'].includes(row.workflow_status || '');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('review') === 'price') priceReview.current?.scrollIntoView({ block: 'start' });
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     appraisalApi.partners({ rooftop: row.dealership, kind: 'wholesaler', page: partnerPage, limit: 100 }, { signal: controller.signal }).then(result => {
@@ -128,17 +133,31 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
       <div className="rounded border p-3 text-sm"><h3 className="font-semibold">AI condition summary</h3><p className="whitespace-pre-line">{row.ai_summary || 'AI analysis unavailable.'}</p></div>
     </>}
     {row.valuation && <p className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Customer valuation {money(row.valuation.amount_cents)}</strong><br />Valued by {row.valuation.valued_by_name} · {new Date(row.valuation.valued_at).toLocaleString('en-AU')}{manager && row.valuation.gross_amount_cents !== undefined && <span className="block">Gross {money(row.valuation.gross_amount_cents)} · Buffer {money(row.valuation.buffer_cents || 0)}</span>}</p>}
-    {manager && <form className="space-y-3 rounded-lg border p-3" onSubmit={event => {
-      event.preventDefault(); void run(() => update('/valuation', { revision: row.revision ?? 0, amountCents: Math.round(Number(valueAmount)*100), bufferCents: Math.round(Number(buffer)*100) }));
-    }}>
-      <h3 className="font-bold">{row.submitted_for_valuation_at ? 'Manager approval' : 'Record valuation'}</h3>
-      <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Valuation (AUD)<input className={field} required type="number" min="0" max="10000000" step="0.01" value={valueAmount} onChange={e => setValueAmount(e.target.value)} /></label>
-      <label className="text-sm">Internal buffer (AUD)<input className={field} required type="number" min="0" step="0.01" value={buffer} onChange={e => setBuffer(e.target.value)} /></label></div>
-      <p className="text-sm text-slate-600">The valuation minus the buffer is visible to sales staff. Your name and time are recorded.</p>
-      <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || ['archived','traded','lost'].includes(row.workflow_status || '')}>{row.submitted_for_valuation_at ? 'Approve & Send to Salesperson' : 'Save valuation'}</button>
-      {row.submitted_for_valuation_at && <button type="button" className="rounded-lg border px-3 py-2 text-sm font-semibold" disabled={busy || ['archived','traded','lost'].includes(row.workflow_status || '')}
-        onClick={() => run(async () => { await update('/revaluation', { revision: row.revision ?? 0 }); setNotice('New valuation round opened. Registered valuation contacts will receive updated links.'); })}>Request Revaluation</button>}</div>
-    </form>}
+    {manager && <section ref={priceReview} aria-label="Manager price review" className="grid scroll-mt-4 gap-3 lg:grid-cols-2">
+      <div className="min-w-0 space-y-3 rounded-lg border p-3">
+        <h3 className="font-bold">Valuer submissions</h3>
+        {!row.offers?.length && <p className="text-sm text-slate-600">No prices received yet.</p>}
+        {row.offers?.map(offer => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+          <div className="min-w-0 break-words"><strong>{offer.name} · {money(offer.amount_cents)}</strong><p>{offer.notes}</p>
+            <p className="text-xs text-slate-600">{offer.recorded_by ? `Recorded by ${offer.recorded_by}` : 'Submitted via SMS link'} · {new Date(offer.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne' })}{offer.round ? ` · Round ${offer.round}` : ''}</p></div>
+          <button type="button" disabled={busy || !canReview || Boolean(row.submitted_for_valuation_at && offer.round !== row.valuation_round)} className={button} onClick={() => run(() => update('/final-offer', { offerId: offer.id, revision: row.revision ?? 0 }))}>{row.submitted_for_valuation_at ? 'Approve this offer & send' : 'Set final valuation'}</button>
+        </div>)}
+      </div>
+      <form className="min-w-0 space-y-3 rounded-lg border border-blue-200 p-3" onSubmit={event => {
+        event.preventDefault(); void run(async () => {
+          await update('/valuation', { revision: row.revision ?? 0, amountCents: Math.round(Number(valueAmount) * 100), bufferCents: Math.round(Number(buffer) * 100) });
+          setNotice(row.submitted_for_valuation_at ? 'Valuation approved for the salesperson.' : 'Valuation saved.');
+        });
+      }}>
+        <h3 className="font-bold">{row.submitted_for_valuation_at ? 'Approve customer-facing valuation' : 'Record valuation'}</h3>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Valuation (AUD)<input className={field} required type="number" min="0" max="10000000" step="0.01" value={valueAmount} onChange={e => setValueAmount(e.target.value)} /></label>
+          <label className="text-sm">Internal buffer (AUD)<input className={field} required type="number" min="0" step="0.01" value={buffer} onChange={e => setBuffer(e.target.value)} /></label></div>
+        <p className="text-sm text-slate-600">The valuation minus the buffer is visible to sales staff. Your name and time are recorded.</p>
+        <div className="flex flex-wrap gap-2"><button className={`${button} bg-blue-800`} disabled={busy || !canReview}>{row.submitted_for_valuation_at ? 'Approve & Send to Salesperson' : 'Save valuation'}</button>
+          {row.submitted_for_valuation_at && <button type="button" className="rounded-lg border px-3 py-2 text-sm font-semibold" disabled={busy || !canReview}
+            onClick={() => run(async () => { await update('/revaluation', { revision: row.revision ?? 0 }); setNotice('New valuation round opened. Registered valuation contacts will receive updated links.'); })}>Request Revaluation</button>}</div>
+      </form>
+    </section>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}{notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
     <div className="flex flex-wrap gap-2">
       <button className={button} type="button" disabled={busy} onClick={() => run(async () => {
@@ -180,8 +199,6 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
       })}>Record received offer</button>
       {row.offer_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">Offer request recorded · {request.name}</p>)}
       {row.valuation_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">{request.name} · {request.role} · Round {request.round} · {request.delivery_status || 'Queued'}</p>)}
-      {row.offers?.map(offer => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><strong>{money(offer.amount_cents)} · {offer.name}</strong><p>{offer.notes}</p><p className="text-xs text-slate-600">{offer.recorded_by ? `Recorded by ${offer.recorded_by}` : 'Submitted via SMS link'} · {new Date(offer.createdAt).toLocaleString('en-AU')}{offer.round ? ` · Round ${offer.round}` : ''}</p></div>
-        <button type="button" disabled={busy || ['archived', 'traded', 'lost'].includes(row.workflow_status || '') || Boolean(row.submitted_for_valuation_at && offer.round !== row.valuation_round)} className={button} onClick={() => run(() => update('/final-offer', { offerId: offer.id, revision: row.revision ?? 0 }))}>{row.submitted_for_valuation_at ? 'Approve this offer & send' : 'Set final valuation'}</button></div>)}
     </section>}
   </section>;
 }

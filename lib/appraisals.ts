@@ -44,13 +44,16 @@ export function saveJson(value: unknown, filename: string) {
 }
 export async function uploadInspection(leadId: string, file: File, purpose = 'inspection') {
   const contract = purpose === 'contract';
-  if ((!file.type.startsWith('image/') && !(contract && file.type === 'application/pdf')) || file.size > (contract ? 20 : 2) * 1024 * 1024) throw new Error(contract ? 'Choose a PDF or contract image up to 20 MB.' : 'Choose an inspection photo up to 2 MB.');
+  const maxMb = contract || purpose === 'inspection' ? 20 : 2;
+  if ((!file.type.startsWith('image/') && !(contract && file.type === 'application/pdf')) || file.size > maxMb * 1024 * 1024) throw new Error(contract ? 'Choose a PDF or contract image up to 20 MB.' : `Choose an inspection photo up to ${maxMb} MB.`);
   const base = `/leads/${encodeURIComponent(leadId)}/media`;
   const prepared = await fetchApi<{ id: string; upload: { chunk_size: number } }>(base, { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, content_type: file.type, visibility: 'private', purpose }) });
   const media = prepared.data;
   if (!media || !Number.isSafeInteger(media.upload.chunk_size) || media.upload.chunk_size < 1 || media.upload.chunk_size > 2 * 1024 * 1024) throw new Error('Invalid photo upload configuration.');
   for (let offset = 0; offset < file.size; offset += media.upload.chunk_size) {
-    await fetchApi(`${base}/${encodeURIComponent(media.id)}/content?offset=${offset}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file.slice(offset, offset + media.upload.chunk_size), timeoutMs: 90000 });
+    const chunk = file.slice(offset, offset + media.upload.chunk_size);
+    const result = await fetchApi<{ next_offset: number }>(`${base}/${encodeURIComponent(media.id)}/content?offset=${offset}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk, timeoutMs: 90000 });
+    if (result.data?.next_offset !== offset + chunk.size) throw new Error('The photo upload was interrupted. Select the photo again to retry.');
   }
   await fetchApi(`${base}/${encodeURIComponent(media.id)}/complete`, { method: 'POST', body: '{}' });
   return { id: media.id, name: file.name };
