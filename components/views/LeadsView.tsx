@@ -21,6 +21,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { Lead } from '@/lib/types';
+import { displayCustomerPhone } from '@/lib/phone-display';
 import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { QueryStatus } from '@/components/ui/QueryStatus';
 import { Pagination } from '@/components/ui/Pagination';
@@ -362,8 +363,8 @@ export function LeadsView({
                 {/* Contact & Consultant Info */}
                 <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 gap-2">
                   <div className="flex items-center gap-3">
-                    {lead.phone && (
-                      <span className="font-medium text-slate-700">{lead.phone}</span>
+                    {(lead.phone || lead.customer_phone) && (
+                      <span className="font-medium text-slate-700">{displayCustomerPhone(lead.phone || lead.customer_phone)}</span>
                     )}
                     {lead.email && (
                       <span className="text-slate-400 truncate max-w-[130px]">{lead.email}</span>
@@ -455,7 +456,7 @@ export function LeadsView({
                     {/* Contact */}
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-800 truncate">
-                        {lead.phone || lead.customer_phone || '—'}
+                        {displayCustomerPhone(lead.phone || lead.customer_phone) || '—'}
                       </p>
                       <p className="text-[10px] text-slate-400 truncate">
                         {lead.email || lead.customer_email || '—'}

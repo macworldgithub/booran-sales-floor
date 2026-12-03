@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Copy, Pencil, Plus } from 'lucide-react';
 import { leadApi } from '@/lib/api';
+import { displayCustomerPhone } from '@/lib/phone-display';
 import { Lead } from '@/lib/types';
 
 export function CustomerPhoneEditor({ lead, disabled = false, onUpdated, onEditingChange }: {
@@ -11,12 +12,23 @@ export function CustomerPhoneEditor({ lead, disabled = false, onUpdated, onEditi
   onUpdated: (lead: Lead) => void;
   onEditingChange: (editing: boolean) => void;
 }) {
-  const number = lead.phone || lead.customer_phone || '';
+  const number = displayCustomerPhone(lead.phone || lead.customer_phone);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(number);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [copyResult, setCopyResult] = useState<{ number: string; copied: boolean }>();
   useEffect(() => { if (!editing) setDraft(number); }, [number, editing]);
+
+  const copyNumber = async () => {
+    setCopyResult(undefined);
+    try {
+      await navigator.clipboard.writeText(number);
+      setCopyResult({ number, copied: true });
+    } catch {
+      setCopyResult({ number, copied: false });
+    }
+  };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -44,13 +56,19 @@ export function CustomerPhoneEditor({ lead, disabled = false, onUpdated, onEditi
 
   return <div className="min-w-0">
     <p className="text-[10px] uppercase font-bold text-slate-400 font-mono">Mobile</p>
-    <p className="break-words text-xs font-semibold text-slate-800">{number || 'Not provided'}</p>
+    <div className="flex flex-wrap items-center gap-x-2">
+      <p className="break-all text-xs font-semibold text-slate-800">{number || 'Not provided'}</p>
+      {number && <button type="button" onClick={copyNumber} aria-label="Copy mobile number" title="Copy mobile number" className="inline-flex min-h-8 items-center gap-1 rounded px-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 hover:underline">
+        <Copy aria-hidden="true" className="h-3 w-3" /> Copy
+      </button>}
+    </div>
+    <p role="status" className="text-[11px] text-slate-600">{copyResult?.number === number && (copyResult.copied ? 'Copied to clipboard' : 'Could not copy. Select the number to copy it.')}</p>
     {!!lead.alternate_phones?.length && (
       <p className="break-words text-[11px] text-slate-500 mt-0.5">
-        Additional: {lead.alternate_phones.join(', ')}
+        Additional: {lead.alternate_phones.map(displayCustomerPhone).join(', ')}
       </p>
     )}
-    <button type="button" disabled={disabled} onClick={() => { setError(''); setEditing(true); onEditingChange(true); }} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline disabled:opacity-50">
+    <button type="button" disabled={disabled} onClick={() => { setError(''); setCopyResult(undefined); setEditing(true); onEditingChange(true); }} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline disabled:opacity-50">
       {number ? <Pencil className="h-3 w-3" /> : <Plus className="h-3 w-3" />}{number ? 'Edit number' : 'Add number'}
     </button>
   </div>;
