@@ -74,6 +74,7 @@ export interface Lead {
   model?: string;
   vehicle_make?: string;
   vehicle_model?: string;
+  stock_number?: string;
   status: 'new_lead' | 'following_up' | 'sold' | 'lost' | 'returned' | string;
   dealership: string;
   dealership_name?: string;

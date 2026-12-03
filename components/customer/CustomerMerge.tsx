@@ -5,11 +5,16 @@ import { leadApi, MergeUnconfirmedError } from '@/lib/api';
 import type { Lead } from '@/lib/types';
 
 export function MergeCustomerSummary({ lead, label }: { lead: Lead; label: string }) {
-  return <div className="min-w-0 space-y-1 break-words rounded-lg border bg-slate-50 p-3 text-xs">
-    <h5 className="font-bold">{label} · {lead.name}</h5><p>{lead.phone || 'No mobile'} · {lead.email || 'No email'}</p>
-    <p>{lead.owner_name || 'Unassigned'} · {lead.status?.replaceAll('_', ' ')}</p><p>{lead.vehicle} · {lead.source}</p>
-    <p>{lead.diary_entries?.length || 0} diary notes</p>
-  </div>;
+  const assigned = Boolean(lead.owner_id || (lead.owner_name && lead.owner_name.toLowerCase() !== 'unassigned'));
+  const vehicle = lead.vehicle && lead.vehicle !== 'Unspecified Vehicle' ? lead.vehicle : 'No vehicle recorded';
+  const noteCount = lead.diary_entries?.length || 0;
+  return <span className="block min-w-0 space-y-1 break-words rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+    <span className="block font-bold">{label} · {lead.name}</span>
+    <span className="block">{lead.phone || 'No mobile'} · <span className={lead.email ? 'text-emerald-800' : 'text-slate-600'}>{lead.email || 'No email'}</span></span>
+    <span className="block"><span className={assigned ? 'text-emerald-800' : 'text-slate-600'}>{lead.owner_name || 'Unassigned'}</span> · {lead.status?.replaceAll('_', ' ')}</span>
+    <span className="block">{vehicle}{lead.stock_number && ` · Stock ${lead.stock_number}`} · {lead.source}</span>
+    <span className="block font-semibold">{noteCount} diary {noteCount === 1 ? 'note' : 'notes'}</span>
+  </span>;
 }
 
 export function CustomerMerge({ lead, onMerged }: { lead: Lead; onMerged: (lead: Lead) => void }) {

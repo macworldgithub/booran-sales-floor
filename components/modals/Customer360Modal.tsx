@@ -195,6 +195,7 @@ export function Customer360Modal({
                 <p className="text-[10px] uppercase font-bold text-slate-400 font-mono">Vehicle</p>
                 <p className="text-xs font-semibold text-slate-800 truncate">
                   {lead.vehicle || `${lead.make} ${lead.model}`}
+                  {lead.stock_number && <span className="block text-xs font-normal text-slate-600">Stock {lead.stock_number}</span>}
                 </p>
               </div>
             </div>
