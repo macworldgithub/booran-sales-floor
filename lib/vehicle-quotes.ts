@@ -21,8 +21,8 @@ export function quoteCents(amount: string): number {
   return Number(whole) * 100 + Number(fractional.padEnd(2, '0'));
 }
 
-export async function prepareQuotePhoto(file: File): Promise<string> {
-  if (!file.type.startsWith('image/') || file.size > 12 * 1024 * 1024) throw new Error('Choose a photo under 12 MB.');
+export async function prepareQuotePhoto(file: File, maxInputMb = 12): Promise<string> {
+  if (!file.type.startsWith('image/') || file.size > maxInputMb * 1024 * 1024) throw new Error(`Choose a photo under ${maxInputMb} MB.`);
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

@@ -12,6 +12,17 @@ function load(file, mocks = {}) {
 }
 const text = node => Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : String(node ?? '');
 
+test('trade gallery JPEGs with a missing phone MIME type retain their original bytes', async () => {
+  const { prepareInspectionPhoto } = load('lib/inspection-photo.ts', {
+    './vehicle-quotes': { prepareQuotePhoto: async () => { throw new Error('Small JPEGs need no re-encoding'); } },
+  });
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0xff, 0xd9]);
+  const photo = await prepareInspectionPhoto(new File([jpeg], 'IMG_1234.JPG'), 'front');
+  assert.equal(photo.type, 'image/jpeg');
+  assert.equal(photo.name, 'front.jpg');
+  assert.deepEqual(new Uint8Array(await photo.arrayBuffer()), jpeg);
+});
+
 test('quote builder sends the stock price and optional deposit, reuses a retry ID, and previews the saved PDF', async t => {
   const harness = hookHarness(); t.after(() => harness.cleanup());
   const calls = [], helpers = load('lib/vehicle-quotes.ts');

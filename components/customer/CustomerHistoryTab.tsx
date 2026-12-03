@@ -317,6 +317,22 @@ export function CustomerHistoryTab({
         )}
       </section>
 
+      <section className="space-y-2" aria-label="Trade-in history">
+        <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Car className="h-4 w-4 text-blue-600" />Trade-ins</h4>
+        {(data?.tradeIns || []).map(trade => <article key={trade.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>{trade.vehicle || trade.rego || trade.vin || 'Trade-in appraisal'}</strong>
+            <span className="capitalize text-slate-600">{trade.status.replaceAll('_', ' ')}</span>
+          </div>
+          <p className="text-xs text-slate-600">{[trade.rego && `Rego ${trade.rego}`, formatDateAu(trade.createdAt)].filter(Boolean).join(' · ')}</p>
+          {trade.allowanceCents !== null && <p>Approved allowance {formatAud(trade.allowanceCents)}</p>}
+          {trade.deal && <p>Linked deal {trade.deal.stockNumber || trade.deal.id} · {trade.deal.status}</p>}
+          <a className="inline-flex min-h-10 items-center text-sm font-semibold text-blue-800 underline" href={`/?tab=appraisals&appraisal=${encodeURIComponent(trade.id)}`}>Open appraisal</a>
+        </article>)}
+        {!data?.tradeIns?.length && <p className="text-sm text-slate-600">No trade-ins recorded.</p>}
+        {(data?.appraisalsCount ?? 0) > (data?.tradeIns?.length ?? 0) && !!data?.tradeIns?.length && <p className="text-xs text-slate-600">Showing the latest {data.tradeIns.length} trade-ins.</p>}
+      </section>
+
       {/* Expandable Inspection & Service History */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <button

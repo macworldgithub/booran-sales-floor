@@ -15,17 +15,21 @@ type Workflow = {
 };
 const field = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
 const button = 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
-export function DealWorkflowActions({ leadId, rooftop = '', saleReadiness, onLeadUpdated }: { leadId: string; rooftop?: string; saleReadiness?: Lead['sale_readiness']; onLeadUpdated?: (lead: Lead) => void }) {
+export function DealWorkflowActions({ leadId, rooftop = '', initialAppraisalId, saleReadiness, onLeadUpdated }: {
+  leadId: string; rooftop?: string; initialAppraisalId?: string; saleReadiness?: Lead['sale_readiness']; onLeadUpdated?: (lead: Lead) => void;
+}) {
   const { user } = useAuth();
   const manager = ['super_admin', 'manager', 'dealer_principal', 'general_manager', 'sales_manager'].includes(user?.role || '');
-  const [open, setOpen] = useState(false), [workflow, setWorkflow] = useState<Workflow | null>(null), [revision, setRevision] = useState(0);
-  const [stockNumber, setStockNumber] = useState(''), [appraisalId, setAppraisalId] = useState(''), [salePrice, setSalePrice] = useState(''), [cost, setCost] = useState('');
+  const [open, setOpen] = useState(Boolean(initialAppraisalId)), [workflow, setWorkflow] = useState<Workflow | null>(null), [revision, setRevision] = useState(0);
+  const [stockNumber, setStockNumber] = useState(''), [appraisalId, setAppraisalId] = useState(initialAppraisalId || ''), [salePrice, setSalePrice] = useState(''), [cost, setCost] = useState('');
   const [vehicle, setVehicle] = useState<VehicleLookupResult | null>(null);
   const [notes, setNotes] = useState(''), [dealId, setDealId] = useState(''), [when, setWhen] = useState('');
   const [taskTitle, setTaskTitle] = useState(''), [taskDue, setTaskDue] = useState('');
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false);
   const readiness = saleReadiness || workflow?.sale_readiness;
   const tradeOptions = workflow?.appraisals.filter(row => !row.submitted_for_valuation_at || canUseTrade(row));
+  const linkedDeal = initialAppraisalId ? workflow?.deals.find(row => row.appraisal_id === initialAppraisalId && row.status !== 'cancelled') : undefined;
+  const approvedTrade = initialAppraisalId ? workflow?.appraisals.find(row => row._id === initialAppraisalId && canUseTrade(row)) : undefined;
   const saleReady = readiness?.ready === true;
   const saleBlocked = readiness ? `Before completing a sale, complete: ${readiness.missing.join(', ')}.` : 'Refresh customer details to check the requirements for Sold.';
   useEffect(() => {
@@ -60,8 +64,12 @@ export function DealWorkflowActions({ leadId, rooftop = '', saleReadiness, onLea
       {!saleReady && <p className="text-xs text-amber-800">{saleBlocked}</p>}
       <fieldset disabled={busy || !workflow} className="space-y-3">
         <h3 className="font-bold">Register deal</h3>
+        {linkedDeal && <p role="status" className="rounded-lg bg-blue-50 p-2">This trade is linked to {linkedDeal.stockNumber || 'the deal shown below'}.</p>}
+        {initialAppraisalId && !linkedDeal && (approvedTrade
+          ? <p className="text-slate-600">Select the vehicle the customer is buying. The approved trade allowance is {quoteMoney(approvedTrade.valuation!.amount_cents)}.</p>
+          : <p role="status">Manager approval is required to add this trade to a deal.</p>)}
         <label className="block">Stock number<input className={field} value={stockNumber} onChange={e => setStockNumber(e.target.value)} placeholder="An available vehicle at this dealership" /></label>
-        <label className="block">Related trade appraisal<select className={field} value={appraisalId} onChange={e => setAppraisalId(e.target.value)}><option value="">Automatically link the only active trade</option><option value="none">No trade for this deal</option>{tradeOptions?.map(row => <option key={row._id} value={row._id}>{row.rego || row.vin}{row.valuation ? ` · ${quoteMoney(row.valuation.amount_cents)}` : ''}</option>)}</select></label>
+        <label className="block">Related trade appraisal<select className={field} value={appraisalId} disabled={Boolean(initialAppraisalId)} onChange={e => setAppraisalId(e.target.value)}><option value="">Automatically link the only active trade</option><option value="none">No trade for this deal</option>{tradeOptions?.map(row => <option key={row._id} value={row._id}>{row.rego || row.vin}{row.valuation ? ` · ${quoteMoney(row.valuation.amount_cents)}` : ''}</option>)}</select></label>
         <details className="space-y-2 rounded-lg border border-slate-200 p-2.5">
           <summary className="cursor-pointer font-semibold text-slate-800">Vehicle without a stock number</summary>
           <VehicleLookup rooftop={rooftop} onResult={setVehicle} />
@@ -100,7 +108,7 @@ export function DealWorkflowActions({ leadId, rooftop = '', saleReadiness, onLea
         </details>
         <div className="grid gap-2 sm:grid-cols-2"><label>Sale price (AUD)<input className={field} type="number" min={0} step="0.01" value={salePrice} onChange={e => setSalePrice(e.target.value)} /></label>{(manager || user?.viewCost) && <label>Cost (AUD)<input className={field} type="number" min={0} step="0.01" value={cost} onChange={e => setCost(e.target.value)} /></label>}</div>
         <label className="block">Deal / delivery notes<textarea className={field} maxLength={3000} value={notes} onChange={e => setNotes(e.target.value)} /></label>
-        <button type="button" className={button} disabled={!stockNumber.trim() && !vehicle?.vin} onClick={() => run(async () => {
+        <button type="button" className={button} disabled={Boolean(linkedDeal || initialAppraisalId && !approvedTrade || !stockNumber.trim() && !vehicle?.vin)} onClick={() => run(async () => {
           await post(`/leads/${encodeURIComponent(leadId)}/deals`, { ...(stockNumber.trim() ? { stockNumber } : vehicle || {}), ...(appraisalId === 'none' ? { withoutAppraisal: true } : appraisalId ? { appraisalId } : {}), ...(salePrice !== '' ? { salePrice: number(salePrice) } : {}), ...(cost !== '' ? { cost: number(cost) } : {}), notes });
           setStockNumber(''); setVehicle(null); setSalePrice(''); setCost('');
         })}>Register deal</button>

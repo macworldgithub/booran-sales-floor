@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchApi, leadApi } from '@/lib/api';
 import { Appraisal, ppsrOutcome, uploadInspection, wovrOutcome } from '@/lib/appraisals';
-import { prepareQuotePhoto } from '@/lib/vehicle-quotes';
+import { prepareInspectionPhoto } from '@/lib/inspection-photo';
 import type { Lead } from '@/lib/types';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
+import { specificDealerships } from '@/lib/locations';
 
 const field = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-base text-slate-900';
 const button = 'min-h-11 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
 const labels = { front: 'Front three-quarter', left: 'Left side', rear: 'Rear', right: 'Right side', interior: 'Interior', odometer: 'Odometer', damage: 'Damage close-up', tyres: 'Tyres' };
 type Angle = keyof typeof labels;
-type Photo = { id: string; name: string; condition?: string; suggestion?: string };
+type Photo = { id: string; name: string; condition?: string; suggestion?: string; analysis?: 'pending' | 'unavailable' };
 type Shot = { section: Angle; notes: string; photos: Photo[] };
 const fields = { rego: 'Registration', vin: 'VIN', year: 'Year', make: 'Make', model: 'Model', variant: 'Variant', colour: 'Colour', transmission: 'Transmission', fuel: 'Fuel', odometer: 'Odometer (km)' };
 type VehicleField = keyof typeof fields;
@@ -35,7 +36,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
   const [lead, setLead] = useState<Lead | null>(null);
   const [search, setSearch] = useState(''), [matches, setMatches] = useState<Lead[]>([]);
   const [newCustomer, setNewCustomer] = useState(false);
-  const [customer, setCustomer] = useState({ customer_name: '', customer_phone: '', customer_email: '', dealership_name: rooftop === 'All Locations' ? '' : rooftop });
+  const [customer, setCustomer] = useState({ customer_name: '', customer_phone: '', customer_email: '', dealership_name: specificDealerships([rooftop])[0] || '' });
   const [vehicle, setVehicle] = useState(blankVehicle), [state, setState] = useState('VIC');
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [checkingVehicle, setCheckingVehicle] = useState(false);
@@ -45,6 +46,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
   const requestId = useRef('');
   const identifiedVin = useRef('');
   const shot = shots[angle];
+  const photoCount = shots.reduce((count, section) => count + section.photos.length, 0);
   const base = `/leads/${encodeURIComponent(lead?._id || '')}/appraisals`;
   useEffect(() => {
     if (!initialLeadId) return;
@@ -94,18 +96,18 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
     }
   }
   async function capture(file: File) {
-    const data = await prepareQuotePhoto(file);
-    const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0));
-    const photo = await uploadInspection(lead!._id, new File([bytes], `${shot.section}.jpg`, { type: 'image/jpeg' }));
-    setShot({ photos: [...shot.photos, photo] });
-    try {
-      const result = await fetchApi<{ notes: string; condition: string }>(`${base}/damage-suggestion`, {
-        method: 'POST', body: JSON.stringify({ photoId: photo.id }),
-      });
-      if (result.data) setShot({ photos: [...shot.photos, { ...photo, condition: result.data.condition, suggestion: result.data.notes }] });
-    } catch {
-      setError('Photo saved. AI analysis is unavailable for this photo. Add condition notes below.');
-    }
+    const section = shot.section;
+    const photo = await uploadInspection(lead!._id, await prepareInspectionPhoto(file, section));
+    setShots(previous => previous.map(item => item.section === section
+      ? { ...item, photos: [...item.photos, { ...photo, analysis: 'pending' }] } : item));
+    const update = (patch: Partial<Photo>) => setShots(previous => previous.map(item => item.section === section
+      ? { ...item, photos: item.photos.map(current => current.id === photo.id ? { ...current, ...patch } : current) } : item));
+    void fetchApi<{ notes: string; condition: string }>(`${base}/damage-suggestion`, {
+      method: 'POST', body: JSON.stringify({ photoId: photo.id }), notifyDataChanged: false,
+    }).then(result => {
+      if (result.data) update({ condition: result.data.condition, suggestion: result.data.notes, analysis: undefined });
+      else update({ analysis: 'unavailable' });
+    }).catch(() => update({ analysis: 'unavailable' }));
   }
   async function submit() {
     if (!notes.trim() && !shots.some(item => item.photos.some(photo => photo.suggestion) || item.notes.trim())) {
@@ -193,7 +195,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
             <label>Name<input className={field} value={customer.customer_name} onChange={event => setCustomer({ ...customer, customer_name: event.target.value })} required /></label>
             <label>Mobile<input className={field} type="tel" value={customer.customer_phone} onChange={event => setCustomer({ ...customer, customer_phone: event.target.value })} required /></label>
             <label>Email<input className={field} type="email" value={customer.customer_email} onChange={event => setCustomer({ ...customer, customer_email: event.target.value })} /></label>
-            <label>Dealership<select className={field} required value={customer.dealership_name} onChange={event => setCustomer({ ...customer, dealership_name: event.target.value })}><option value="">Select dealership</option><RooftopOptions /></select></label>
+            <label>Dealership<select className={field} required value={customer.dealership_name} onChange={event => setCustomer({ ...customer, dealership_name: event.target.value })}><option value="">Select dealership</option><RooftopOptions allowAll={false} /></select></label>
             <button className={button}>Create customer and continue</button>
           </form> : <>
             <label className="block">Find a customer<input className={field} value={search} onChange={event => { setSearch(event.target.value); setMatches([]); }} placeholder="Name, phone or email" /></label>
@@ -207,11 +209,20 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         </div>
       </>}
       {step === 2 && <>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-sm text-slate-600">{photoCount ? `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} attached` : 'Attach at least one photo to continue.'}</p>
+          <button className={`${button} bg-blue-800`} type="button" disabled={!photoCount} onClick={() => { setError(''); setStep(3); }}>Continue to review</button>
+        </div>
         <nav className="flex flex-wrap gap-2" aria-label="Walk-around photos">{shots.map((item, index) => <button key={item.section} type="button" className={index === angle ? button : 'rounded border px-2 py-1'} onClick={() => setAngle(index)}>{labels[item.section]} {item.photos.length ? '✓' : ''}</button>)}</nav>
         <h3 className="font-semibold">Photo {angle + 1} of {shots.length} · {labels[shot.section]}</h3>
-        <label className="block">Take or upload a photo<input type="file" accept="image/*" capture="environment" className={field} disabled={shot.photos.length >= 2} onChange={event => {
-          const file = event.target.files?.[0]; event.target.value = ''; if (file) void run(() => capture(file));
-        }} /></label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(['Choose from gallery', 'Take a photo'] as const).map((label, index) => <label key={label} className="block min-w-0">{label}
+            <input type="file" accept="image/*,.jpg,.jpeg" capture={index === 1 ? 'environment' : undefined} className={field}
+              disabled={shot.photos.length >= 2} onChange={event => {
+                const file = event.target.files?.[0]; event.target.value = ''; if (file) void run(() => capture(file));
+              }} />
+          </label>)}
+        </div>
         <div className="flex flex-wrap gap-3">{shot.photos.map(photo => <div key={photo.id} className="max-w-56 space-y-2 text-sm">
           <img alt={labels[shot.section]} src={`/api/leads/${encodeURIComponent(lead!._id)}/media/${photo.id}/content`} className="h-28 w-44 rounded object-cover" />
           {photo.suggestion && <p>{photo.suggestion}</p>}<button type="button" className="underline" onClick={() => setShot({ photos: shot.photos.filter(item => item.id !== photo.id) })}>Remove</button>
@@ -219,7 +230,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         <label className="block">Condition notes<textarea className={field} maxLength={2000} value={shot.notes} onChange={event => setShot({ notes: event.target.value })} /></label>
         <div className="flex flex-wrap gap-3"><button className="underline" type="button" onClick={() => angle ? setAngle(angle - 1) : setStep(1)}>Back</button>
           {angle < shots.length - 1 && <button className={button} type="button" onClick={() => setAngle(angle + 1)}>Next angle</button>}
-          <button className={button} type="button" disabled={!shots.some(item => item.photos.length)} onClick={() => { setError(''); setStep(3); }}>Review trade-in</button></div>
+        </div>
       </>}
       {step === 3 && <>
         <section className="space-y-1 rounded-lg border p-3 text-sm">
@@ -238,7 +249,9 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         <div className="rounded border p-3"><h3 className="font-semibold">AI condition summary</h3>
           {shots.some(item => item.photos.some(photo => photo.suggestion))
             ? shots.flatMap(item => item.photos.filter(photo => photo.suggestion).map(photo => <p key={photo.id} className="text-sm">{labels[item.section]} · {photo.suggestion}</p>))
-            : <p className="text-sm">AI analysis unavailable. Record your own assessment.</p>}</div>
+            : <p className="text-sm">{shots.some(item => item.photos.some(photo => photo.analysis === 'pending'))
+              ? 'Photo analysis is in progress. You can add your assessment now.'
+              : 'AI analysis unavailable. Record your own assessment.'}</p>}</div>
         <label className="block">Staff condition notes for valuers<textarea className={field} maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
         <div className="flex gap-3"><button className="underline" type="button" onClick={() => setStep(2)}>Back</button><button className={button} type="button" onClick={() => run(submit)}>Submit for valuation</button></div>
       </>}

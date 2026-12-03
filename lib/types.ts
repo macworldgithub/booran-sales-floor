@@ -144,6 +144,7 @@ export interface Vehicle {
   vin: string;
   make: string;
   model: string;
+  sourceTitle?: string;
   variant?: string;
   year?: number;
   colour?: string;
@@ -324,6 +325,8 @@ export interface CustomerServiceBookingSummary {
 export interface CustomerHistoryData {
   summary: CustomerHistorySummary;
   items: CustomerHistoryItem[];
+  tradeIns?: { id: string; vehicle: string; rego: string; vin: string; status: string; createdAt?: string; allowanceCents: number | null;
+    deal?: { id: string; stockNumber: string; status: string } }[];
   hasLinkedBusiness: boolean;
   linkedBusinesses: { id: string; name: string; role: string }[];
   appraisalsCount: number;

@@ -1,6 +1,7 @@
 import type { Vehicle } from './types';
 
-export function vehicleTitle(vehicle: Pick<Vehicle, 'year' | 'make' | 'model'>) {
+export function vehicleTitle(vehicle: Pick<Vehicle, 'year' | 'make' | 'model' | 'sourceTitle'>) {
+  if (vehicle.sourceTitle && (!vehicle.make || !vehicle.model)) return vehicle.sourceTitle;
   return [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ').trim() || 'Vehicle details unavailable';
 }
 

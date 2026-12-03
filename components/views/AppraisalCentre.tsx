@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { fetchApi, leadApi } from '@/lib/api';
-import { appraisalApi, Appraisal, Archive, Partner, stages, saveJson, uploadInspection, ppsrOutcome, wovrOutcome } from '@/lib/appraisals';
+import { appraisalApi, Appraisal, Archive, Partner, stages, saveJson, uploadInspection, ppsrOutcome, wovrOutcome, canUseTrade } from '@/lib/appraisals';
 import { Lead } from '@/lib/types';
 import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { Pagination } from '@/components/ui/Pagination';
@@ -13,6 +13,8 @@ import { InternalDrives } from '@/components/customer/InternalDrives';
 import { LoanSignature, Signature } from '@/components/customer/LoanSignature';
 import { TradeInWorkspace } from './TradeInWorkspace';
 import { NewTradeIn } from './NewTradeIn';
+import { DealWorkflowActions } from '@/components/customer/DealWorkflowActions';
+import { specificDealerships } from '@/lib/locations';
 
 const field = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900';
 const button = 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
@@ -92,6 +94,7 @@ function AppraisalList({ rooftop, manager, openId }: { rooftop: string; manager:
 }
 
 function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; manager: boolean; onClose: () => void }) {
+  const [showDeal, setShowDeal] = useState(false);
   const [row, setRow] = useState(initial), [notes, setNotes] = useState(initial.notes || ''), [stage, setStage] = useState(initial.workflow_status || 'ready');
   const [partners, setPartners] = useState<Partner[]>([]), [partnerId, setPartnerId] = useState(''), [amount, setAmount] = useState(''), [offerNotes, setOfferNotes] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -148,6 +151,9 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
       })}>Request PPSR</button>
     </div>
     <p className="text-sm">PPSR · {ppsrOutcome(row.ppsr)} {row.ppsr?.reference}</p>
+    {canUseTrade(row) && <button type="button" className={`${button} bg-blue-800`} aria-expanded={showDeal}
+      onClick={() => setShowDeal(value => !value)}>{showDeal ? 'Close deal form' : 'Push to Deal'}</button>}
+    {canUseTrade(row) && showDeal && <DealWorkflowActions key={row._id} leadId={row.lead_id} rooftop={row.dealership} initialAppraisalId={row._id} />}
     <div className="grid gap-3 sm:grid-cols-2">{row.inspection?.map(section => <div key={section.section} className="rounded-lg bg-slate-50 p-3 text-sm">
       <h3 className="font-semibold capitalize">{section.section} · {section.condition}</h3><p>{section.notes}</p>
       <div className="flex flex-wrap gap-2">{section.photos.map(photo => <a key={photo.id} href={`/api/leads/${encodeURIComponent(row.lead_id)}/media/${encodeURIComponent(photo.id)}/content`} target="_blank" rel="noreferrer"><img className="h-28 w-36 rounded object-cover" alt={`${section.section} inspection`} src={`/api/leads/${encodeURIComponent(row.lead_id)}/media/${encodeURIComponent(photo.id)}/content`} /></a>)}</div>
@@ -187,7 +193,7 @@ function Partners({ rooftop, manager }: { rooftop: string; manager: boolean }) {
   return <section className={card}>
     <h2 className="text-lg font-bold">Dealers & wholesalers</h2>
     <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Search partners<input className={field} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label><label className="text-sm">Type<select value={kind} className={field} onChange={e => { setKind(e.target.value); setPage(1); }}><option value="">All partners</option><option value="dealer">Dealers</option><option value="wholesaler">Wholesalers</option></select></label></div>
-    {manager && <button type="button" className={button} onClick={() => { setError(''); setEditing({ kind: 'wholesaler', dealership: rooftop === 'All Locations' ? '' : rooftop, active: true }); }}>Add partner</button>}
+    {manager && <button type="button" className={button} onClick={() => { setError(''); setEditing({ kind: 'wholesaler', dealership: specificDealerships([rooftop])[0] || '', active: true }); }}>Add partner</button>}
     <QueryStatus error={rows.error} isLoading={rows.isLoading} onRetry={rows.refresh} />
     {!rows.isLoading && !rows.error && !rows.data.length && <p className="text-sm text-slate-600">No partners have been added in this scope.</p>}
     <div className="grid gap-3 md:grid-cols-2">{rows.data.map(partner => <article key={partner._id} className="space-y-1 rounded-lg border p-3 text-sm"><strong>{partner.name}</strong><p>{partner.company} · {partner.kind} · {partner.active ? 'Active' : 'Inactive'}</p><p className="text-slate-600">{partner.dealership}</p>{partner.phone && <a className="block underline" href={`tel:${partner.phone}`}>{partner.phone}</a>}{partner.email && <a className="block break-all underline" href={`mailto:${partner.email}`}>{partner.email}</a>}<p>{partner.notes}</p>{manager && <button type="button" className="underline" onClick={() => { setEditing(partner); setError(''); }}>Edit partner</button>}</article>)}</div>
@@ -198,7 +204,7 @@ function Partners({ rooftop, manager }: { rooftop: string; manager: boolean }) {
       catch (reason) { setError((reason as Error).message); } finally { setBusy(false); }
     }}>
       <h3 className="font-bold">{editing._id ? 'Edit partner' : 'New partner'}</h3>
-      <label className="block text-sm">Dealership<select className={field} required disabled={!!editing._id} value={editing.dealership || ''} onChange={e => setEditing({ ...editing, dealership: e.target.value })}><option value="">Choose dealership</option><RooftopOptions /></select></label>
+      <label className="block text-sm">Dealership<select className={field} required disabled={!!editing._id} value={editing.dealership || ''} onChange={e => setEditing({ ...editing, dealership: e.target.value })}><option value="">Choose dealership</option><RooftopOptions allowAll={false} /></select></label>
       <label className="block text-sm">Type<select className={field} disabled={!!editing._id} value={editing.kind} onChange={e => setEditing({ ...editing, kind: e.target.value as Partner['kind'] })}><option value="dealer">Dealer</option><option value="wholesaler">Wholesaler</option></select></label>
       <div className="grid gap-2 sm:grid-cols-2">{(['name', 'company', 'email', 'phone', 'licence'] as const).map(key => <label key={key} className="text-sm capitalize">{key}<input className={field} required={key === 'name'} type={key === 'email' ? 'email' : 'text'} value={editing[key] || ''} maxLength={key === 'email' ? 254 : key === 'phone' ? 30 : key === 'licence' ? 100 : 200} onChange={e => setEditing({ ...editing, [key]: e.target.value })} /></label>)}</div>
       <label className="block text-sm">Notes<textarea className={field} maxLength={4000} value={editing.notes || ''} onChange={e => setEditing({ ...editing, notes: e.target.value })} /></label>
