@@ -28,6 +28,7 @@ test('Customer360Modal renders Profile/History/Business tabs cleanly and switche
     '@/lib/auth': { useAuth: () => ({ user: { id: 'u1', name: 'Kris', role: 'sales_manager', canAllocate: true } }) },
     '@/lib/use-dialog': { useDialog: () => ({ current: null }) },
     '@/lib/api': { leadApi: {} },
+    '@/lib/dates': require('../lib/dates.ts'),
     '@/components/customer/EngagementIndicator': { EngagementIndicator: noop },
     '@/components/customer/CustomerMessages': { CustomerMessages: noop },
     '@/components/customer/CustomerPhoneEditor': { CustomerPhoneEditor: noop },
@@ -48,10 +49,17 @@ test('Customer360Modal renders Profile/History/Business tabs cleanly and switche
     '@/components/customer/VirtualYardSourceDetails': { VirtualYardSourceDetails: MockVirtualYard },
   });
 
-  const lead = { _id: 'lead-999', name: 'Example Buyer', status: 'following_up', dealership: 'BYD South Morang', source: 'Virtual Yard', owner_id: 'rep-1', external: { virtualyard: { lead_id: '12345' } } };
+  const lead = { _id: 'lead-999', name: 'Example Buyer', status: 'following_up', dealership: 'BYD South Morang', source: 'Virtual Yard', owner_id: 'rep-1', external: { virtualyard: { lead_id: '12345' } },
+    created_at: '2026-12-01T11:02:18.267Z', sales_floor_received_at: '2026-12-02T07:21:28.253Z' };
   const renderModal = () => Customer360Modal({ lead, isOpen: true, onClose() {} });
 
   let tree = harness.render(renderModal);
+  const datesSection = nodes(tree).find(n => n.props?.['aria-label'] === 'Lead dates');
+  const dates = nodes(datesSection).filter(n => n.props?.label);
+  assert.deepEqual(dates.map(n => n.props.label), ['Original enquiry', 'First received in Good Showroom']);
+  assert.match(text(dates[0].type(dates[0].props)), /1 Dec 2026.*10:02:18 pm/);
+  assert.match(text(dates[1].type(dates[1].props)), /2 Dec 2026.*6:21:28 pm/);
+  assert.match(text(dates[1].type({ label: dates[1].props.label })), /Not recorded/);
   const tabs = nodes(tree).filter(n => n.props?.role === 'tab');
   assert.deepEqual(tabs.map(t => text(t).trim()), ['Profile', 'History', 'Business']);
   assert.equal(tabs[0].props['aria-selected'], true);

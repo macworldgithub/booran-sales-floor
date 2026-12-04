@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Lead } from '@/lib/types';
 import { leadApi } from '@/lib/api';
+import { formatLeadTimestamp } from '@/lib/dates';
 import { CustomerMessages } from '@/components/customer/CustomerMessages';
 import { CustomerPhoneEditor } from '@/components/customer/CustomerPhoneEditor';
 import { CustomerEmailEditor } from '@/components/customer/CustomerEmailEditor';
@@ -40,6 +41,13 @@ import { CustomerHistoryTab } from '@/components/customer/CustomerHistoryTab';
 import { VehicleQuoteHistory } from '@/components/customer/VehicleQuoteHistory';
 import { CustomerBusinessTab } from '@/components/customer/CustomerBusinessTab';
 import { VirtualYardSourceDetails } from '@/components/customer/VirtualYardSourceDetails';
+
+function LeadDate({ label, value }: { label: string; value?: string }) {
+  const formatted = formatLeadTimestamp(value);
+  return <div><dt className="text-xs text-slate-600">{label}</dt><dd className="font-semibold text-slate-800">
+    {formatted ? <time dateTime={value}>{formatted}</time> : 'Not recorded'}
+  </dd></div>;
+}
 
 interface Customer360ModalProps {
   lead: Lead | null;
@@ -179,6 +187,13 @@ export function Customer360Modal({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <EngagementIndicator engagement={lead.engagement} active={['new_lead', 'following_up', 'returned'].includes(lead.status)} />
+          <section aria-label="Lead dates" className="rounded-xl border border-slate-200 p-3 text-sm">
+            <p className="mb-2 text-xs font-semibold text-slate-600">Lead dates · Melbourne time</p>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <LeadDate label="Original enquiry" value={lead.created_at} />
+              <LeadDate label="First received in Good Showroom" value={lead.sales_floor_received_at} />
+            </dl>
+          </section>
           {/* Quick Details Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-100/80 border border-slate-200/80">
             <div className="flex items-center gap-2.5">
@@ -289,7 +304,14 @@ export function Customer360Modal({
             <VirtualYardSourceDetails key={`virtualyard-${lead._id}`} type="leads" id={lead._id} />}
           {activeTab === 'profile' && user?.canAllocate && <LeadAssignment key={`assign-${lead._id}`} lead={lead} onUpdated={updated => onLeadUpdated?.(updated)} />}
           {activeTab === 'profile' && <ConnexLeadActions key={`connex-${lead._id}`} lead={lead} onUpdated={updated => onLeadUpdated?.(updated)} onRequestLost={() => setRequestLost(true)} />}
-          {activeTab === 'profile' && !!lead.source_refs?.length && <details className="rounded-xl border p-3 text-xs"><summary className="cursor-pointer font-semibold">Linked source enquiries ({lead.source_refs.length})</summary>{lead.source_refs.map((source, index) => <div className="mt-2 space-y-1" key={`${source.deal_id}-${index}`}><p>{source.source} · {source.deal_id} · {source.sms_campaign?.stage || source.nexgate?.stage}</p>{source.nexgate?.comments && <p className="whitespace-pre-wrap">{source.nexgate.comments}</p>}</div>)}</details>}
+          {activeTab === 'profile' && !!lead.source_refs?.length && <details className="rounded-xl border p-3 text-xs">
+            <summary className="cursor-pointer font-semibold">Linked source enquiries ({lead.source_refs.length})</summary>
+            {lead.source_refs.map((source, index) => <div className="mt-2 space-y-1" key={`${source.deal_id}-${index}`}>
+              <p>{[source.source, source.deal_id, source.sms_campaign?.stage || source.nexgate?.stage].filter(Boolean).join(' · ')}</p>
+              <dl><LeadDate label="First received in Good Showroom" value={source.sales_floor_received_at} /></dl>
+              {source.nexgate?.comments && <p className="whitespace-pre-wrap">{source.nexgate.comments}</p>}
+            </div>)}
+          </details>}
           {activeTab === 'profile' && !!(lead.alternate_phones?.length || lead.alternate_emails?.length) && (
             <div className="space-y-1 text-xs text-slate-600">
               {!!lead.alternate_phones?.length && <p>Additional mobiles: {lead.alternate_phones.join(', ')}</p>}

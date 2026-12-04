@@ -4,7 +4,7 @@ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(no
 function load(file,harness,api){
  const mod={exports:{}},noop=()=>null,code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const mocks={react:harness.react,'@/lib/auth':{useAuth:()=>({user:{id:'rep',role:'manager',canAllocate:true}})},'@/lib/use-dialog':{useDialog:()=>({current:null})},'@/lib/api':api,'@/lib/crm-updates':{crmApi:api},
-  '@/lib/appraisals':{canUseTrade:()=>false},'@/lib/vehicle-quotes':{quoteMoney:String}};
+  '@/lib/appraisals':{canUseTrade:()=>false},'@/lib/vehicle-quotes':{quoteMoney:String},'@/lib/dates':require('../lib/dates.ts')};
  new Function('require','module','exports',code)(id=>mocks[id]||(id.startsWith('@/components/')||id.startsWith('./')?new Proxy({},{get:()=>noop}):require(id)),mod,mod.exports);return mod.exports;
 }
 const incomplete={ready:false,missing:['assigned salesperson','valid email address']},ready={ready:true,missing:[]};

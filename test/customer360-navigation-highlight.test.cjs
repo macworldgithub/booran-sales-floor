@@ -140,6 +140,7 @@ test('Customer360Modal uses unique React keys across all direct sibling sections
   const noop = () => null;
   const harness = hookHarness();
   const { Customer360Modal } = load('components/modals/Customer360Modal.tsx', {
+    '@/lib/dates': require('../lib/dates.ts'),
     '@/components/customer/VehicleQuoteHistory': { VehicleQuoteHistory: () => null },
     react: harness.react,
     'lucide-react': new Proxy({}, { get: () => noop }),

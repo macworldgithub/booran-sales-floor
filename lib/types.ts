@@ -58,7 +58,7 @@ export interface Lead {
   last_video_viewed_at?: string;
   loss_review?: { id: string; status: 'pending' | 'approved' | 'returned' | 'cancelled'; reason: string; requested_name: string; requested_at: string; notes?: string; last_action?: string; reviewed_name?: string; connex_lost_reason?: string };
   external?: { id?: string; source?: string; opportunity_status?: string; details_revealed?: boolean; virtualyard?: { lead_id?: string } };
-  source_refs?: { source: string; deal_id?: string; external?: { virtualyard?: { lead_id?: string } }; sms_campaign?: { stage?: string; active?: boolean }; nexgate?: { stage?: string; comments?: string } }[];
+  source_refs?: { source: string; deal_id?: string; sales_floor_received_at?: string; external?: { virtualyard?: { lead_id?: string } }; sms_campaign?: { stage?: string; active?: boolean }; nexgate?: { stage?: string; comments?: string } }[];
   dealer_socket_dms?: boolean;
   alternate_phones?: string[];
   alternate_emails?: string[];
@@ -96,6 +96,7 @@ export interface Lead {
   notes?: string;
   source?: string;
   created_at?: string;
+  sales_floor_received_at?: string;
   first_contact_at?: string;
   minutes_to_first_contact?: number;
   first_followup_due_at?: string;

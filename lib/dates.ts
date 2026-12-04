@@ -23,3 +23,12 @@ export function appointmentTime(date: string, time: string): string {
   if (localDate(value) !== date || clock !== time) throw new Error('This local time is unavailable due to the daylight saving change. Select another time.');
   return value.toISOString();
 }
+
+const melbourneTimestamp = new Intl.DateTimeFormat('en-AU', {
+  timeZone: 'Australia/Melbourne', dateStyle: 'medium', timeStyle: 'medium',
+});
+
+export function formatLeadTimestamp(value?: string): string {
+  const at = Date.parse(value || '');
+  return Number.isFinite(at) ? melbourneTimestamp.format(at) : '';
+}
