@@ -20,6 +20,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     url.search = request.nextUrl.search;
     const binaryUpload = request.method === 'PUT' && request.headers.get('content-type') === 'application/octet-stream' && (
       path.length === 5 && path[0] === 'leads' && path[2] === 'media' && path[4] === 'content' ||
+      path.length === 4 && path[0] === 'leads' && path[2] === 'appraisals' && path[3] === 'dictation' ||
       path.length === 6 && path[0] === 'public' && path[1] === 'trade-ins' && path[3] === 'photos' && path[5] === 'content'
     );
     const archiveDownload = ['GET', 'HEAD'].includes(request.method) && path.length === 5 && path[0] === 'iappraise' && path[1] === 'archive' && path[3] === 'media';

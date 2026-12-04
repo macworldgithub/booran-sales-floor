@@ -18,11 +18,26 @@ export function TradeInNotes({ leadId, notes, setNotes, field }: {
   leadId: string; notes: string; setNotes: (notes: string) => void; field: string;
 }) {
   const current = useRef<Recognition | null>(null);
+  const recording = useRef<{ recorder: MediaRecorder; stream: MediaStream; timer: number } | null>(null);
+  const alive = useRef(false);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState('');
   const [notice, setNotice] = useState('');
-  useEffect(() => () => { const session = current.current; current.current = null; session?.abort(); }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      const session = current.current; current.current = null; session?.abort();
+      const active = recording.current; recording.current = null;
+      if (active) {
+        window.clearTimeout(active.timer);
+        active.recorder.onstop = null;
+        if (active.recorder.state !== 'inactive') active.recorder.stop();
+        active.stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
 
   async function summarise(text: string) {
     if (!text.trim()) return;
@@ -33,13 +48,59 @@ export function TradeInNotes({ leadId, notes, setNotes, field }: {
       const result = await fetchApi<{ summary: string }>(`/leads/${encodeURIComponent(leadId)}/appraisals/summarise-notes`, {
         method: 'POST', body: JSON.stringify({ notes: text }), timeoutMs: 25000, notifyDataChanged: false,
       });
-      setSummary(result.data?.summary || '');
-    } catch (error) { setNotice((error as Error).message); }
-    finally { setBusy(false); }
+      if (alive.current) setSummary(result.data?.summary || '');
+    } catch (error) { if (alive.current) setNotice((error as Error).message); }
+    finally { if (alive.current) setBusy(false); }
   }
 
-  function dictate() {
+  async function dictate() {
+    if (recording.current) { if (recording.current.recorder.state !== 'inactive') recording.current.recorder.stop(); return; }
     if (current.current) { current.current.stop(); return; }
+    const mediaFormat = typeof MediaRecorder === 'undefined' ? undefined
+      : ['audio/webm', 'audio/mp4', 'audio/ogg'].find(type => MediaRecorder.isTypeSupported(type));
+    if (mediaFormat && navigator.mediaDevices?.getUserMedia) {
+      setBusy(true);
+      let stream: MediaStream | undefined;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!alive.current) { stream.getTracks().forEach(track => track.stop()); return; }
+        const recorder = new MediaRecorder(stream, { mimeType: mediaFormat, audioBitsPerSecond: 64000 });
+        const chunks: Blob[] = [];
+        const stop = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+        const timer = window.setTimeout(stop, 90000);
+        const active = { recorder, stream, timer };
+        recording.current = active;
+        recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+        recorder.onstop = async () => {
+          window.clearTimeout(timer);
+          active.stream.getTracks().forEach(track => track.stop());
+          if (recording.current !== active || !alive.current) return;
+          recording.current = null;
+          setListening(false); setBusy(true);
+          try {
+            const audio = new Blob(chunks, { type: mediaFormat });
+            if (audio.size > 2 * 1024 * 1024) throw new Error('Record a shorter clip or type your notes.');
+            const result = await fetchApi<{ transcript: string }>(`/leads/${encodeURIComponent(leadId)}/appraisals/dictation?format=${mediaFormat.split('/')[1]}`, {
+              method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: audio, timeoutMs: 45000, notifyDataChanged: false,
+            });
+            if (!alive.current) return;
+            if (!result.data?.transcript) { setNotice('No speech was recognised. Try again or type your notes.'); return; }
+            const combined = [notes.trim(), result.data.transcript].filter(Boolean).join('\n').slice(0, 5000);
+            setNotes(combined);
+            await summarise(combined);
+          } catch (error) { if (alive.current) setNotice((error as Error).message); }
+          finally { if (alive.current) setBusy(false); }
+        };
+        recorder.onerror = () => { if (alive.current) setNotice('Recording was interrupted. You can still type your notes.'); stop(); };
+        setNotice(''); recorder.start(); setListening(true);
+      } catch {
+        stream?.getTracks().forEach(track => track.stop());
+        if (recording.current) window.clearTimeout(recording.current.timer);
+        recording.current = null;
+        if (alive.current) setNotice('Microphone access is unavailable. You can still type your notes.');
+      } finally { if (alive.current) setBusy(false); }
+      return;
+    }
     const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const Speech = browser.SpeechRecognition || browser.webkitSpeechRecognition;
     if (!Speech) { setNotice('Use your keyboard microphone to dictate into the notes field, or type your notes.'); return; }
@@ -66,9 +127,9 @@ export function TradeInNotes({ leadId, notes, setNotes, field }: {
 
   return <section className="space-y-2 rounded-lg border border-slate-200 p-3">
     <label className="block font-semibold">Staff condition notes for valuers<textarea className={field} maxLength={5000}
-      value={notes} onChange={event => { setNotes(event.target.value); setSummary(''); }} readOnly={listening} /></label>
+      value={notes} onChange={event => { setNotes(event.target.value); setSummary(''); }} readOnly={listening || busy} /></label>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="min-h-11 rounded border px-3" disabled={busy} onClick={dictate}>{listening ? 'Stop dictation' : 'Dictate notes'}</button>
+      <button type="button" className="min-h-11 rounded border px-3" disabled={busy} onClick={() => void dictate()}>{listening ? 'Stop dictation' : 'Dictate notes'}</button>
       <button type="button" className="min-h-11 rounded border px-3 disabled:opacity-40" disabled={listening || busy || !notes.trim()} onClick={() => void summarise(notes)}>{busy ? 'Summarising…' : 'Summarise notes'}</button>
     </div>
     {notice && <p role="status" className="text-sm text-slate-700">{notice}</p>}

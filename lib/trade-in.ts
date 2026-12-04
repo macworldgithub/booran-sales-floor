@@ -16,7 +16,7 @@ export async function customerTradeRequest<T>(token: string, suffix = '', init: 
 }
 
 export async function reduceTradePhoto(file: File): Promise<File> {
-  if (file.size <= 2 * 1024 * 1024) return file;
+  if (file.size <= 2 * 1024 * 1024 && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
   try {
     const bitmap = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
@@ -25,7 +25,7 @@ export async function reduceTradePhoto(file: File): Promise<File> {
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', .82));
     if (blob && blob.size <= 2 * 1024 * 1024) return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
   } catch { /* HEIC decoding is browser dependent. */ }
-  throw new Error('This photo is larger than 2 MB. Please choose a smaller JPG or use your phone’s smaller image setting.');
+  throw new Error('Choose a JPEG, PNG or WebP up to 2 MB, or use your phone’s smaller image setting.');
 }
 export const tradeInApi = {
   settings: (site: string) => fetchApi<TradeInSettings>('/trade-in/settings?rooftop=' + encodeURIComponent(site)),

@@ -1,6 +1,8 @@
 'use client';
 
 import { TradeVehicleSpecifications } from '@/components/customer/TradeVehicleSpecifications';
+import { TradeEvidence, tradeEvidenceBlock, tradeViewLabels } from '@/components/customer/TradeEvidence';
+import { TradeInNotes } from '@/components/customer/TradeInNotes';
 import { formatLeadTimestamp } from '@/lib/dates';
 
 import { useEffect, useRef, useState } from 'react';
@@ -26,7 +28,7 @@ const card = 'rounded-xl border border-slate-200 bg-white p-4 space-y-3';
 const money = (cents: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
 const label = (value: string) => value.replaceAll('_', ' ');
 type Section = { section: string; condition: string; notes: string; photos: { id: string; name: string }[] };
-const blankSections = (): Section[] => ['front', 'right', 'rear', 'left', 'interior'].map(section => ({ section, condition: 'unchecked', notes: '', photos: [] }));
+const blankSections = (): Section[] => Object.keys(tradeViewLabels).map(section => ({ section, condition: 'unchecked', notes: '', photos: [] }));
 
 export function AppraisalCentre({ rooftop }: { rooftop: string }) {
   const { user } = useAuth();
@@ -106,7 +108,8 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   const requestId = useRef<string>('');
   const priceReview = useRef<HTMLElement>(null);
   const [valueAmount,setValueAmount] = useState(''), [buffer,setBuffer] = useState('0');
-  const canReview = !['archived', 'traded', 'lost'].includes(row.workflow_status || '');
+  const editable = !['archived', 'traded', 'lost'].includes(row.workflow_status || '');
+  const canReview = editable && !tradeEvidenceBlock(row);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('review') === 'price') priceReview.current?.scrollIntoView({ block: 'start' });
   }, []);
@@ -133,6 +136,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
     <TradeVehicleSpecifications values={row.vehicle_specifications} />
     {row.partner_submission ? <PartnerAppraisalDetails submission={row.partner_submission} appraisalId={row._id} />
       : row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
+    <TradeEvidence key={row._id} row={row} onUpdate={setRow} editable={editable} />
     {row.submitted_for_valuation_at && <>
       <p className="text-sm">{[row.year, row.variant, row.colour, row.transmission, row.fuel].filter(Boolean).join(' · ')}</p>
       <p className="text-sm">WOVR · {wovrOutcome(row.wovr_status, row.riskFlags)} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
@@ -186,18 +190,18 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
     <InternalDrives appraisal={row} onChange={setRow} />
     {row.internalDrive && <p className="text-sm">Internal drive: {row.internalDrive.driver} · {new Date(row.internalDrive.when).toLocaleString()} · {row.internalDrive.notes}</p>}
     {row.loanCar && <p className="text-sm">Loan form: signed by {row.loanCar.signer} on {new Date(row.loanCar.signedAt).toLocaleString()}</p>}
-    <label className="block text-sm">Inspection notes<textarea className={field} maxLength={5000} value={notes} onChange={e => setNotes(e.target.value)} /></label>
+    <TradeInNotes leadId={row.lead_id} notes={notes} setNotes={setNotes} field={field} />
     {manager && <label className="block text-sm">Outcome<select value={stage} onChange={e => setStage(e.target.value)} className={field}>{stages.map(value => <option key={value} value={value}>{label(value)}</option>)}</select></label>}
-    <button className={button} type="button" disabled={busy} onClick={() => run(() => update('', { revision: row.revision ?? 0, notes, ...(manager ? { stage } : {}) }, 'PATCH'))}>Save appraisal</button>
+    <button className={button} type="button" disabled={busy} onClick={() => run(() => update('', { revision: row.revision ?? 0, notes, ...(manager && stage !== row.workflow_status ? { stage } : {}) }, 'PATCH'))}>Save appraisal</button>
     {manager && <section className="space-y-3 border-t pt-4">
       <h3 className="font-bold">Wholesale offers</h3>
       <p className="text-sm text-slate-600">Record requests and offers received from your wholesalers. Selecting a final valuation records your decision.</p>
       {row.final_offer && <p className="font-semibold text-emerald-700">Final valuation: {money(row.final_offer.amount_cents)} · {row.final_offer.name}</p>}
       <label className="block text-sm">Wholesaler<select className={field} value={partnerId} onChange={e => { setPartnerId(e.target.value); requestId.current = ''; }}><option value="">Select wholesaler</option>{partners.filter(partner => partner.active).map(partner => <option key={partner._id} value={partner._id}>{partner.name} {partner.company && `· ${partner.company}`}</option>)}</select></label>
       {hasMorePartners && <button type="button" className="text-sm underline" onClick={() => setPartnerPage(value => value + 1)}>Load more wholesalers</button>}
-      <button className={button} disabled={busy || !partnerId} type="button" onClick={() => run(async () => { await update('/offer-requests', { partnerId }); setNotice('Request recorded. Contact the wholesaler using the partner directory.'); })}>Record offer request</button>
+      <button className={button} disabled={busy || !canReview || !partnerId} type="button" onClick={() => run(async () => { await update('/offer-requests', { partnerId }); setNotice('Request recorded. Contact the wholesaler using the partner directory.'); })}>Record offer request</button>
       <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Offer (AUD)<input className={field} type="number" min="0" step="0.01" value={amount} onChange={e => { setAmount(e.target.value); requestId.current = ''; }} /></label><label className="text-sm">Offer comments<input className={field} maxLength={2000} value={offerNotes} onChange={e => { setOfferNotes(e.target.value); requestId.current = ''; }} /></label></div>
-      <button className={button} disabled={busy || !partnerId || amount === ''} type="button" onClick={() => run(async () => {
+      <button className={button} disabled={busy || !canReview || !partnerId || amount === ''} type="button" onClick={() => run(async () => {
         if (!Number.isFinite(Number(amount)) || Number(amount) < 0) throw new Error('Enter a valid offer.');
         requestId.current ||= crypto.randomUUID();
         await update('/offers', { partnerId, amountCents: Math.round(Number(amount) * 100), notes: offerNotes, requestId: requestId.current });
@@ -278,7 +282,7 @@ function NewInspection({ rooftop, onSaved }: { rooftop: string; onSaved: () => v
       })}>Suggest damage assessment</button></div>)}
       <label className="block text-sm">Private licence photo (optional, up to 2 MB)<input className={field} type="file" accept="image/*" capture="environment" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) run(async () => setLicence((await uploadInspection(lead!._id, file, 'licence')).id)); }} /></label>{licence && <p className="text-sm">Licence photo attached privately.</p>}
       <label className="block text-sm">Internal test drive notes (optional)<textarea className={field} value={driveNotes} maxLength={2000} onChange={e => setDriveNotes(e.target.value)} /></label>
-      <label className="block text-sm">Overall inspection notes<textarea className={field} value={notes} maxLength={5000} onChange={e => setNotes(e.target.value)} /></label>
+      <TradeInNotes leadId={lead!._id} notes={notes} setNotes={setNotes} field={field} />
       <details className="space-y-3 rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Optional loan-car form</summary><label className="block text-sm">Signer name<input className={field} value={loanSigner} maxLength={200} onChange={e => setLoanSigner(e.target.value)} /></label><label className="block text-sm">Loan-car terms<textarea className={field} value={loanTerms} maxLength={4000} onChange={e => setLoanTerms(e.target.value)} /></label><p className="text-sm">The customer signs below to agree to the terms shown above.</p><LoanSignature value={signature} onChange={setSignature} disabled={busy} /></details>
       <button className={button} type="button" onClick={() => run(async () => {
         if ((loanSigner || loanTerms || signature.length) && (!loanSigner.trim() || !loanTerms.trim() || !signature.length)) throw new Error('Complete the signer, terms and signature, or clear the loan-car form.');

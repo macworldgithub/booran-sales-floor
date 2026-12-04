@@ -2,6 +2,7 @@ import { fetchApi } from './api';
 
 export type Partner = { _id: string; dealership: string; kind: 'dealer' | 'wholesaler'; name: string; company: string; email: string; phone: string; licence: string; notes: string; active: boolean; revision: number; source?: string; valuation_role?: '' | 'valuer' | 'manager' };
 export type Offer = { id: string; partner_id: string; name: string; company?: string; amount_cents: number; notes: string; recorded_by?: string; createdAt: string; round?: number };
+export type TradePhotoAssessment = { id: string; condition: 'clear' | 'damage' | 'unchecked'; notes: string; reviewer?: string; reviewed_at?: string };
 export type PartnerAppraisal = {
   submissionId: string; schemaVersion: string; source: 'south_morang_buyers'; status: 'completed_verified'; createdAt: string; completedAt: string;
   customer: { name: string; phone: string; email?: string; postcode: string };
@@ -9,21 +10,24 @@ export type PartnerAppraisal = {
     description?: string; askingPrice?: number; currency: 'AUD'; vin?: string; variant?: string; colour?: string; transmission?: string; fuel?: string };
   verification: { method: 'sms_link_possession'; smsSentAt: string; verifiedAt: string };
   consent: Record<'enquiry' | 'completion', { accepted: true; timestamp: string; version: string }>;
-  photos: { id: string; filename: string; contentType: string; byteSize: number; createdAt: string }[];
+  photos: { id: string; filename: string; contentType: string; byteSize: number; createdAt: string; section?: string }[];
 };
 export type Appraisal = {
   _id: string; lead_id: string; dealership: string; rego: string; vin: string; make: string; model: string; year?: number;
   notes: string; odometer?: number; workflow_status?: string; revision?: number; createdAt: string;
-  source?: string; external_submission_id?: string;
+  source?: string; external_submission_id?: string; registration_state?: string;
   partner_submission?: PartnerAppraisal;
   variant?: string; colour?: string; transmission?: string; fuel?: string;
   riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
   wovr_status?: 'recorded' | 'clear' | 'unavailable';
   registration?: { status?: string; expiryDate?: string };
   vehicle_specifications?: Record<string, string | number>;
+  trade_review?: { vehicle: string; photos: string };
+  trade_photo_findings?: TradePhotoAssessment[];
+  trade_photo_reviews?: TradePhotoAssessment[];
   ai_summary?: string; submitted_for_valuation_at?: string; valuation_round?: number; valuation_state?: 'awaiting_offers' | 'approved';
   valuation_requests?: { id: string; name: string; role: string; round: number; requested_at: string; expires_at: string; delivery_status?: string }[];
-  inspection?: { section: string; condition: string; notes: string; photos: { id: string; name: string }[] }[];
+  inspection?: { section: string; condition: string; notes: string; photos: { id: string; name: string; photo_hash?: string }[] }[];
   ppsr?: { status: string; reference?: string; error?: string };
   offers?: Offer[]; offer_requests?: { id: string; name: string; company?: string; status: string }[];
   final_offer?: Offer; licence?: { id: string; name: string }[];

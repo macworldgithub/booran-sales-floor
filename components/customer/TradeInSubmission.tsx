@@ -12,7 +12,7 @@ const views: Record<string, string> = { front: 'Front', right: 'Right side', rea
 export function TradeInSubmission({ token }: { token: string }) {
   const [info, setInfo] = useState<Invitation | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [view, setView] = useState('front');
-  const [vehicle, setVehicle] = useState({ vehicleType: 'car', make: '', model: '', year: '', rego: '', vin: '', odometer: '', notes: '' });
+  const [vehicle, setVehicle] = useState({ vehicleType: 'car', make: '', model: '', year: '', rego: '', vin: '', registrationState: 'VIC', odometer: '', notes: '' });
   const load = async () => setInfo(await customerTradeRequest<Invitation>(token));
   useEffect(() => {
     let active = true;
@@ -21,6 +21,7 @@ export function TradeInSubmission({ token }: { token: string }) {
   }, [token]);
   const run = async (work: () => Promise<void>) => { if (busy) return; setBusy(true); setError(''); try { await work(); } catch (reason) { setError((reason as Error).message); } finally { setBusy(false); } };
   const update = (key: keyof typeof vehicle, value: string) => setVehicle(old => ({ ...old, [key]: value }));
+  const allViewsUploaded = Boolean(info?.sections.every(section => info.photos.some(photo => photo.section === section && photo.status === 'ready')));
   const upload = async (file: File) => {
     if (!info) return;
     const image = await reduceTradePhoto(file);
@@ -43,12 +44,15 @@ export function TradeInSubmission({ token }: { token: string }) {
     {!info ? <p role="status">Loading your invitation…</p> : info.status === 'submitted' || info.status === 'submitting' ? <section className="rounded-xl bg-emerald-50 p-5"><h2 className="text-xl font-bold">Thank you — your vehicle is in our valuation queue.</h2><p className="mt-2">The dealership team will review your photos and details.</p></section> : info.status === 'opted_out' ? <p>You have been opted out.</p> : <>
       <form className="space-y-5" onSubmit={event => { event.preventDefault(); void run(async () => {
         await customerTradeRequest(token, '/submit', { method: 'POST', body: JSON.stringify({
-          ...vehicle, year: vehicle.year ? Number(vehicle.year) : undefined, odometer: vehicle.odometer ? Number(vehicle.odometer) : undefined,
+          ...vehicle, registrationState: vehicle.rego ? vehicle.registrationState : undefined, year: vehicle.year ? Number(vehicle.year) : undefined, odometer: vehicle.odometer ? Number(vehicle.odometer) : undefined,
           photoIds: info.photos.filter(photo => photo.status === 'ready').map(photo => photo.id),
         }) }); await load();
       }); }}>
         <fieldset disabled={busy} className="space-y-4">
           <legend className="text-lg font-bold">1. Vehicle details</legend>
+          {vehicle.rego && <label className="block">Registration state<select className={field} value={vehicle.registrationState} onChange={e => update('registrationState', e.target.value)}>
+            {['VIC', 'NSW', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT'].map(state => <option key={state}>{state}</option>)}
+          </select></label>}
           <label className="block">Vehicle type<select className={field} value={vehicle.vehicleType} onChange={e => update('vehicleType', e.target.value)}>{info.vehicleTypes.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label>Make<input className={field} required maxLength={80} value={vehicle.make} onChange={e => update('make',e.target.value)} /></label>
@@ -65,7 +69,7 @@ export function TradeInSubmission({ token }: { token: string }) {
           <nav aria-label="Vehicle photo views" className="flex flex-wrap gap-2">{info.sections.map(section => <button key={section} type="button" aria-pressed={view === section} className={view === section ? button : 'min-h-11 rounded-lg border px-3 py-2'} onClick={() => setView(section)}>{views[section]}</button>)}</nav>
           <label className="block font-semibold">{views[view]} photo<input className={field} type="file" accept="image/*" capture="environment" disabled={info.photos.length >= 10} onChange={e => { const file=e.target.files?.[0]; e.target.value=''; if (file) void run(() => upload(file)); }} /></label>
           {info.photos.map(photo => <div key={photo.id} className="rounded-lg border p-3 text-sm"><p>{views[photo.section]} · {photo.name} · {photo.status === 'ready' ? 'Uploaded' : 'Upload incomplete'}</p>{photo.status !== 'ready' && <button type="button" className="min-h-11 underline" onClick={() => void run(async () => { await customerTradeRequest(token,'/photos/'+photo.id,{method:'DELETE'}); await load(); })}>Remove incomplete upload to try again</button>}</div>)}
-          <button className={button} disabled={info.photos.filter(photo => photo.status === 'ready').length < 8} type="submit">{busy ? 'Saving…' : '3. Send to valuation team'}</button>
+          <button className={button} disabled={!allViewsUploaded} type="submit">{busy ? 'Saving…' : '3. Send to valuation team'}</button>
         </fieldset>
       </form>
       <button type="button" disabled={busy} className="min-h-11 text-sm text-slate-600 underline disabled:opacity-50" onClick={() => void run(async () => { await customerTradeRequest(token, '/opt-out', { method: 'POST', body: '{}' }); setInfo({ ...info, status: 'opted_out' }); })}>Opt out of dealership communications</button>

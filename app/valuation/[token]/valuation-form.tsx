@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { quoteCents } from '@/lib/vehicle-quotes';
-import { ppsrOutcome, wovrOutcome, type Appraisal } from '@/lib/appraisals';
+import { ppsrOutcome, wovrOutcome, type Appraisal, type TradePhotoAssessment } from '@/lib/appraisals';
 import { TradeVehicleSpecifications } from '@/components/customer/TradeVehicleSpecifications';
 
 type Valuation = Pick<Appraisal, 'dealership' | 'rego' | 'vin' | 'year' | 'make' | 'model' | 'variant' | 'colour'
-  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'wovr_status' | 'ppsr' | 'ai_summary' | 'notes' | 'inspection' | 'vehicle_specifications'> & { submitted: boolean };
+  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'wovr_status' | 'ppsr' | 'ai_summary' | 'notes' | 'vehicle_specifications'> & {
+    submitted: boolean;
+    inspection?: { section: string; condition: string; notes: string; photos: {
+      id: string; assessment?: Pick<TradePhotoAssessment, 'condition' | 'notes'> & { origin: 'ai' | 'staff' };
+    }[] }[];
+  };
 const labels: Record<string, string> = { front: 'Front three-quarter', left: 'Left side', right: 'Right side', rear: 'Rear', interior: 'Interior', odometer: 'Odometer', damage: 'Damage close-up', tyres: 'Tyres' };
 
 export function ValuationForm({ token }: { token: string }) {
@@ -60,9 +65,10 @@ export function ValuationForm({ token }: { token: string }) {
         <h2 className="text-lg font-bold">Walk-around photos</h2>
         {valuation.inspection?.filter(section => section.photos.length || section.notes).map(section => <div className="space-y-2 border-t pt-3" key={section.section}>
           <h3 className="font-semibold">{labels[section.section] || section.section}</h3>{section.notes && <p className="text-sm">{section.notes}</p>}
-          <div className="grid grid-cols-2 gap-2">{section.photos.map(({ id }) => <a key={id} href={`${path}/photos/${id}`} target="_blank" rel="noreferrer">
+          <div className="grid grid-cols-2 gap-2">{section.photos.map(({ id, assessment }) => <div key={id}><a href={`${path}/photos/${id}`} target="_blank" rel="noreferrer">
             <img src={`${path}/photos/${id}`} className="h-36 w-full rounded object-cover" loading="lazy" alt={labels[section.section] || section.section} />
-          </a>)}</div>
+          </a>{assessment && <p className="mt-1 text-sm"><strong>{assessment.origin === 'staff' ? 'Staff assessment' : 'AI suggestion'}</strong>
+            {assessment.notes && <> · {assessment.notes}</>}</p>}</div>)}</div>
         </div>)}
       </section>
       {valuation.submitted ? <p role="status" className="rounded-xl border bg-emerald-50 p-4 font-semibold text-emerald-800">Your valuation has been submitted.</p>
