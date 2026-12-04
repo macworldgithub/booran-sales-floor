@@ -40,11 +40,11 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
     try{const result=await fetchApi<Lead>('/leads/'+encodeURIComponent(lead._id),{signal:controller.signal});if(!controller.signal.aborted&&result.data)(sms?onOpenSms || onOpenLead:onOpenLead)(result.data);}
     catch(reason){if(!controller.signal.aborted)setCustomerError((reason as Error).message);}
   };
-  useEffect(()=>{if(!manager)return;const controller=new AbortController();fetchApi<{id:string;name:string}[]>('/team-activity?rooftop='+encodeURIComponent(rooftop),{signal:controller.signal}).then(result=>{if(!controller.signal.aborted)setPeople(result.data||[]);}).catch(()=>{});return()=>controller.abort();},[manager,rooftop]);
+  useEffect(()=>{if(!manager)return;const controller=new AbortController();fetchApi<{id:string;name:string}[]>('/team-activity?directory=true&rooftop='+encodeURIComponent(rooftop),{signal:controller.signal}).then(result=>{if(!controller.signal.aborted)setPeople(result.data||[]);}).catch(()=>{});return()=>controller.abort();},[manager,rooftop]);
   useEffect(()=>{
     const controller=new AbortController();setError(null);
-    const timer=setTimeout(()=>fetchApi<CrmReport>('/crm/report?'+crmQuery(JSON.parse(key)),{signal:controller.signal,timeoutMs:45000}).then(result=>{if(!controller.signal.aborted&&result.data)setReport({key,data:result.data});}).catch(reason=>{if(!controller.signal.aborted)setError(reason.message);}),250);
-    return()=>{clearTimeout(timer);controller.abort();};
+    fetchApi<CrmReport>('/crm/report?'+crmQuery(JSON.parse(key)),{signal:controller.signal,timeoutMs:45000}).then(result=>{if(!controller.signal.aborted&&result.data)setReport({key,data:result.data});}).catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});
+    return()=>controller.abort();
   },[key,revision]);
   useEffect(()=>{setPage(1);setSelected(null);},[key]);
   useEffect(()=>{
