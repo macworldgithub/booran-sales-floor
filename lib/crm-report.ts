@@ -12,7 +12,7 @@ export type PriorityLead={lead:Lead;notesPreview?:ProspectPreview;state:string;r
   firstResponse:{targetMinutes:number;breached:boolean;dueAt:string|null;ageMinutes:number|null};lastContactAt:string|null;minutesSinceContact:number|null;
   signals:Record<string,number|boolean|null>;appointments:{id:string;when:string;status:string;confirmed:boolean;shownAt?:string}[];deals:{id:string;appointmentId:string|null}[]};
 export const crmQuery=(params:Record<string,string|number>)=>new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)])).toString();
-export const priorityLeads=(params:Record<string,string|number>,options?:RequestInit)=>fetchApi<PriorityLead[]>('/crm/report/leads?'+crmQuery(params),options);
+export const priorityLeads=(params:Record<string,string|number>,options?:RequestInit)=>fetchApi<PriorityLead[]>('/crm/report/leads?'+crmQuery(params),{...options,timeoutMs:45000});
 export const rateText=(rate:Rate)=>rate.value===null?'—':rate.value+'%';
 export function exportCrmReport(report:CrmReport,scope:string){
   const rows:unknown[][]=[['PULSE Sales CRM report',scope],['Generated',report.computedAt],['From',report.window.from],['Through',report.window.asOf],['Timezone',report.window.timezone],['Metric','Value','Numerator','Denominator'],
