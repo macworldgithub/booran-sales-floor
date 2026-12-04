@@ -51,9 +51,3 @@ function LeadAlertFeed({ rooftop, onOpenLead }: { rooftop: string; onOpenLead: (
     {enabled && <details><summary className="cursor-pointer text-sm font-semibold">Configure dealership alert categories</summary><div className="mt-2 space-y-2">{Object.entries(alertTitles).map(([value, title]) => <label className="flex gap-2 text-sm" key={value}><input type="checkbox" checked={enabled.includes(value)} disabled={saving} onChange={e => setSettings({ site: rooftop, enabled: e.target.checked ? [...enabled, value] : enabled.filter(item => item !== value) })} />{title}</label>)}<button className={button} type="button" disabled={saving} onClick={async () => { setSaving(true); setError(''); try { await fetchApi('/lead-alerts/settings', { method: 'PATCH', body: JSON.stringify({ dealership: rooftop, enabled }) }); } catch (reason) { setError((reason as Error).message); } finally { setSaving(false); } }}>Save alert categories</button></div></details>}
   </section>;
 }
-
-import { DeliveryCentreView } from './DeliveryCentreView';
-
-export function DeliveryCentre({ rooftop }: { rooftop: string }) {
-  return <DeliveryCentreView rooftop={rooftop} />;
-}

@@ -62,7 +62,7 @@ export async function fetchApi<T>(
     return json;
   } catch (err: any) {
     if (err?.name === 'TimeoutError') throw new Error('The request took too long. Please retry.');
-    console.error(`API Error on ${endpoint}:`, err);
+    if (!options.signal?.aborted) console.error(`API Error on ${endpoint}:`, err);
     throw err;
   }
 }
@@ -337,7 +337,7 @@ export const salesWorkApi = {
 // ─── UNIFIED DASHBOARD & SEARCH ──────────────────────────────────────────────
 
 export const unifiedApi = {
-  getSummary: (rooftop?: string) => fetchApi<UnifiedSummary>(`/unified/summary?rooftop=${encodeURIComponent(rooftop || 'All Locations')}`),
+  getSummary: (rooftop?: string, options?: RequestInit) => fetchApi<UnifiedSummary>(`/unified/summary?rooftop=${encodeURIComponent(rooftop || 'All Locations')}`, options),
   search: (query: string, rooftop?: string, options?: RequestInit) =>
     fetchApi<{ leads: Lead[]; vehicles: Vehicle[]; actionItems: ActionItem[] }>(
       `/unified/search?q=${encodeURIComponent(query)}&rooftop=${encodeURIComponent(rooftop || 'All Locations')}`, options

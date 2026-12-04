@@ -1,38 +1,19 @@
 'use client';
-import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
+import dynamic from 'next/dynamic';
 import { useSmsNotifications } from '@/lib/use-sms-notifications';
 import { useTradeInAlerts } from '@/lib/use-trade-in-alerts';
 import { useManagerNoteAlerts } from '@/lib/use-manager-note-alerts';
+import { useShowroomQuery } from '@/lib/use-showroom-query';
 import { TradePriceBanner } from '@/components/customer/TradePriceBanner';
 import { localDate, localDayRange } from '@/lib/dates';
 import { dealershipSelection } from '@/lib/locations';
 import { canOpenTab, isDepartmentRole } from '@/lib/navigation';
-import { DailyOversight } from '@/components/views/DailyOversight';
-import { MySalesDay, TeamActivity } from '@/components/views/SalesWorkspace';
-import { AppraisalCentre } from '@/components/views/AppraisalCentre';
-import { PulseDashboard, DeliveryCentre } from '@/components/views/SalesOperations';
-import { DepartmentDeliveries } from '@/components/views/DepartmentDeliveries';
-import { DealerPrincipalDashboard } from '@/components/dp/DealerPrincipalDashboard';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { BottomNav } from '@/components/layout/BottomNav';
-import { TodayView } from '@/components/views/TodayView';
-import { LeadsView } from '@/components/views/LeadsView';
-import { InventoryView } from '@/components/views/InventoryView';
-import { ActionItemsView } from '@/components/views/ActionItemsView';
-import { CalendarView } from '@/components/views/CalendarView';
-import { RooftopsView } from '@/components/views/RooftopsView';
-import { StaffView } from '@/components/views/StaffView';
-import { FeedLogsView } from '@/components/views/FeedLogsView';
-
-import { Customer360Modal } from '@/components/modals/Customer360Modal';
-import { VehicleDetailModal } from '@/components/modals/VehicleDetailModal';
-import { AddProspectModal } from '@/components/modals/AddProspectModal';
-import { BookTestDriveModal } from '@/components/modals/BookTestDriveModal';
-import { NotificationCenterModal } from '@/components/modals/NotificationCenterModal';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import {
@@ -41,7 +22,30 @@ import {
   appointmentApi,
   unifiedApi,
 } from '@/lib/api';
-import { Lead, Vehicle, ActionItem, Appointment, UnifiedSummary } from '@/lib/types';
+import { Lead, Vehicle } from '@/lib/types';
+
+const loading = () => <p role="status" className="p-4 text-sm text-slate-600">Loading view…</p>;
+const DailyOversight = dynamic(() => import('@/components/views/DailyOversight').then(module => module.DailyOversight), { loading });
+const MySalesDay = dynamic(() => import('@/components/views/SalesWorkspace').then(module => module.MySalesDay), { loading });
+const TeamActivity = dynamic(() => import('@/components/views/SalesWorkspace').then(module => module.TeamActivity), { loading });
+const AppraisalCentre = dynamic(() => import('@/components/views/AppraisalCentre').then(module => module.AppraisalCentre), { loading });
+const PulseDashboard = dynamic(() => import('@/components/views/SalesOperations').then(module => module.PulseDashboard), { loading });
+const DeliveryCentre = dynamic(() => import('@/components/views/DeliveryCentreView').then(module => module.DeliveryCentreView), { loading });
+const DepartmentDeliveries = dynamic(() => import('@/components/views/DepartmentDeliveries').then(module => module.DepartmentDeliveries), { loading });
+const DealerPrincipalDashboard = dynamic(() => import('@/components/dp/DealerPrincipalDashboard').then(module => module.DealerPrincipalDashboard), { loading });
+const TodayView = dynamic(() => import('@/components/views/TodayView').then(module => module.TodayView), { loading });
+const LeadsView = dynamic(() => import('@/components/views/LeadsView').then(module => module.LeadsView), { loading });
+const InventoryView = dynamic(() => import('@/components/views/InventoryView').then(module => module.InventoryView), { loading });
+const ActionItemsView = dynamic(() => import('@/components/views/ActionItemsView').then(module => module.ActionItemsView), { loading });
+const CalendarView = dynamic(() => import('@/components/views/CalendarView').then(module => module.CalendarView), { loading });
+const RooftopsView = dynamic(() => import('@/components/views/RooftopsView').then(module => module.RooftopsView), { loading });
+const StaffView = dynamic(() => import('@/components/views/StaffView').then(module => module.StaffView), { loading });
+const FeedLogsView = dynamic(() => import('@/components/views/FeedLogsView').then(module => module.FeedLogsView), { loading });
+const Customer360Modal = dynamic(() => import('@/components/modals/Customer360Modal').then(module => module.Customer360Modal));
+const VehicleDetailModal = dynamic(() => import('@/components/modals/VehicleDetailModal').then(module => module.VehicleDetailModal));
+const AddProspectModal = dynamic(() => import('@/components/modals/AddProspectModal').then(module => module.AddProspectModal));
+const BookTestDriveModal = dynamic(() => import('@/components/modals/BookTestDriveModal').then(module => module.BookTestDriveModal));
+const NotificationCenterModal = dynamic(() => import('@/components/modals/NotificationCenterModal').then(module => module.NotificationCenterModal));
 
 export default function SalesFloorPage() {
   return <AuthProvider><BooranSalesFloorApp /></AuthProvider>;
@@ -58,7 +62,8 @@ function BooranSalesFloorApp() {
   // Navigation & Scope
   const [managerAnalytics, setManagerAnalytics] = useState(false);
   const [managerInventory, setManagerInventory] = useState(false);
-  const [requestedTab, updateActiveTab] = useState<string>('today');
+  const initialTab = role === 'dealer_principal' ? 'dp' : fallbackTab;
+  const [requestedTab, updateActiveTab] = useState(() => typeof window === 'undefined' ? initialTab : new URL(window.location.href).searchParams.get('tab') || initialTab);
   const activeTab = canOpenTab(requestedTab, role) ? requestedTab : fallbackTab;
   const [teamMember, setTeamMember] = useState<{ id: string; name: string } | null>(null);
   const setActiveTab = (tab: string, member?: { id: string; name: string }) => {
@@ -98,12 +103,28 @@ function BooranSalesFloorApp() {
   const [actionTarget, setActionTarget] = useState({ search: '', status: 'open', version: 0 });
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
 
-  // Data Stores
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [actionItems, setActionItems] = useState<ActionItem[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [unifiedSummary, setUnifiedSummary] = useState<UnifiedSummary | null>(null);
+  const showOverview = activeTab === 'today' && !salesOnly && managerInventory;
+  const showPersonalDay = activeTab === 'today' && salesOnly;
+  const todaysLists = showPersonalDay || showOverview ? selectedRooftop : null;
+  const overviewLists = showOverview ? selectedRooftop : null;
+  const loadLeads = useCallback((signal: AbortSignal) => leadApi.getLeads({ limit: 30, dealership: selectedRooftop, attention: 'true', notesPreview: 'true' }, { signal }), [selectedRooftop]);
+  const loadVehicles = useCallback((signal: AbortSignal) => inventoryApi.getVehicles({ limit: 30, rooftop: selectedRooftop }, { signal }), [selectedRooftop]);
+  const loadActions = useCallback((signal: AbortSignal) => inventoryApi.getActionItems({ limit: 30, rooftop: selectedRooftop }, { signal }), [selectedRooftop]);
+  const loadAppointments = useCallback((signal: AbortSignal) => appointmentApi.getAppointments({ rooftop: selectedRooftop, limit: 30, ...localDayRange(today) }, { signal }), [selectedRooftop, today]);
+  const loadSummary = useCallback((signal: AbortSignal) => unifiedApi.getSummary(selectedRooftop, { signal }), [selectedRooftop]);
+  const leadQuery = useShowroomQuery(todaysLists, loadLeads);
+  const vehicleQuery = useShowroomQuery(overviewLists, loadVehicles);
+  const actionQuery = useShowroomQuery(overviewLists, loadActions);
+  const appointmentQuery = useShowroomQuery(todaysLists === null ? null : JSON.stringify([todaysLists, today]), loadAppointments);
+  const summaryQuery = useShowroomQuery(departmentRole ? null : selectedRooftop, loadSummary);
+  const { data: leads = [] } = leadQuery;
+  const { data: vehicles = [] } = vehicleQuery;
+  const { data: actionItems = [] } = actionQuery;
+  const { data: appointments = [] } = appointmentQuery;
+  const { data: unifiedSummary } = summaryQuery;
+  const dashboardQueries = [leadQuery, vehicleQuery, actionQuery, appointmentQuery];
+  const loadError = [...dashboardQueries, summaryQuery].some(query => query.error);
+  const retryLoads = () => [...dashboardQueries, summaryQuery].forEach(query => { if (query.error) query.refresh(); });
   const showroomReadKey = `booran:showroom-alerts:${JSON.stringify([user?.id, selectedRooftop])}`;
   const [showroomRead, setShowroomRead] = useState<{ key: string; counts: Record<string, number> } | null>(null);
   useEffect(() => {
@@ -133,8 +154,6 @@ function BooranSalesFloorApp() {
     try { window.localStorage.setItem(showroomReadKey, JSON.stringify(counts)); } catch {}
     setShowroomRead({ key: showroomReadKey, counts });
   };
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
 
   // Modals
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -145,84 +164,21 @@ function BooranSalesFloorApp() {
   const [isAddProspectOpen, setIsAddProspectOpen] = useState<boolean>(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
 
-  const loadVersion = useRef(0);
   const notificationVersion = useRef(0);
   const setSelectedRooftop = (rooftop: string) => {
     const next = scopes.includes(rooftop) ? rooftop : defaultScope;
     if (next === selectedRooftop) return;
-    ++loadVersion.current;
     ++notificationVersion.current; setIsNotificationsOpen(false);
-    setLeads([]); setVehicles([]); setActionItems([]); setAppointments([]); setUnifiedSummary(null);
-    setLoadError(false); setIsInitialLoading(true);
     updateSelectedRooftop(next);
   };
-
-  const onDashboard = activeTab === 'today';
-  const loadDashboardInventory = onDashboard && !salesOnly;
-
-  // Fetch initial telemetry
-  const loadInitialData = useCallback(async () => {
-    if (departmentRole) {
-      setIsInitialLoading(false);
-      return;
-    }
-    const version = ++loadVersion.current;
-    try {
-      const [leadsRes, vehiclesRes, actionsRes, apptsRes, summaryRes] = await Promise.all([
-        leadApi.getLeads({ limit: 30, dealership: selectedRooftop, attention: 'true', ...(onDashboard && { notesPreview: 'true' }) }).catch(() => ({ success: false, data: [] })),
-        loadDashboardInventory ? inventoryApi.getVehicles({ limit: 30, rooftop: selectedRooftop }).catch(() => ({ success: false, data: [] })) : { success: true, data: [] },
-        loadDashboardInventory ? inventoryApi.getActionItems({ limit: 30, rooftop: selectedRooftop }).catch(() => ({ success: false, data: [] })) : { success: true, data: [] },
-        appointmentApi.getAppointments({ rooftop: selectedRooftop, limit: 30, ...localDayRange(today) }).catch(() => ({ success: false, data: [] })),
-        unifiedApi.getSummary(selectedRooftop).catch(() => ({ success: false, data: undefined })),
-      ]);
-
-      if (version !== loadVersion.current) return;
-      setLoadError(!leadsRes.success || !vehiclesRes.success || !actionsRes.success || !apptsRes.success || !summaryRes.success);
-      if (leadsRes.success && leadsRes.data) {
-        setLeads(leadsRes.data);
-      }
-      if (vehiclesRes.success && vehiclesRes.data) {
-        setVehicles(vehiclesRes.data);
-      }
-      if (actionsRes.success && actionsRes.data) {
-        setActionItems(actionsRes.data);
-      }
-      if (apptsRes.success && apptsRes.data) {
-        setAppointments(apptsRes.data);
-      }
-      if (summaryRes.success && summaryRes.data) {
-        setUnifiedSummary(summaryRes.data);
-      }
-    } catch (err) {
-      console.error('Data load error:', err);
-      if (version === loadVersion.current) setLoadError(true);
-    } finally {
-      if (version === loadVersion.current) setIsInitialLoading(false);
-    }
-  }, [departmentRole, loadDashboardInventory, onDashboard, selectedRooftop, today]);
-
-  useRefreshOnResume(loadInitialData);
-
-  useEffect(() => {
-    loadInitialData();
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') loadInitialData();
-    }, 20000);
-    window.addEventListener('booran:data-changed', loadInitialData);
-    return () => {
-      loadVersion.current += 1;
-      clearInterval(timer);
-      window.removeEventListener('booran:data-changed', loadInitialData);
-    };
-  }, [loadInitialData]);
 
   // Handle lead update from modal
   const handleLeadUpdated = (updatedLead: Lead) => {
     if (updatedLead.status === 'lost') {
-      setLeads((prev) => prev.filter((l) => l._id !== updatedLead._id));
+      leadQuery.update((prev) => (prev || []).filter((l) => l._id !== updatedLead._id));
     } else {
-      setLeads((prev) =>
-        prev.map((l) => (l._id === updatedLead._id ? { ...l, ...updatedLead } : l))
+      leadQuery.update((prev) =>
+        (prev || []).map((l) => (l._id === updatedLead._id ? { ...l, ...updatedLead } : l))
       );
     }
     setSelectedLead((current) => current?._id === updatedLead._id ? updatedLead : current);
@@ -230,8 +186,8 @@ function BooranSalesFloorApp() {
 
   // Handle vehicle update from modal
   const handleVehicleUpdated = (updatedVehicle: Vehicle) => {
-    setVehicles((prev) =>
-      prev.map((v) => (v._id === updatedVehicle._id ? { ...v, ...updatedVehicle } : v))
+    vehicleQuery.update((prev) =>
+      (prev || []).map((v) => (v._id === updatedVehicle._id ? { ...v, ...updatedVehicle } : v))
     );
     setSelectedVehicle((current) => current?._id === updatedVehicle._id ? updatedVehicle : current);
   };
@@ -278,14 +234,14 @@ function BooranSalesFloorApp() {
           </section>}
           {managerNotes.total > 0 && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><span>{managerNotes.total} unread manager note {managerNotes.total === 1 ? 'change' : 'changes'} on your customers.</span><button type="button" className="min-h-11 font-bold underline" onClick={() => { managerNotes.refresh(); setIsNotificationsOpen(true); }}>Review manager notes</button></div>}
           {locationsError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-800">{locationsError}<button onClick={reloadLocations} className="font-bold underline">Retry dealerships</button></div>}
-          {isInitialLoading && <p role="status" className="mx-auto mb-4 max-w-screen-xl text-sm text-slate-500">Loading showroom data...</p>}
-          {loadError && <div role="alert" className="mx-auto mb-4 flex max-w-screen-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Some showroom data could not be loaded.<button onClick={loadInitialData} className="font-bold underline">Retry</button></div>}
+          {dashboardQueries.some(query => query.isLoading) && <p role="status" className="mx-auto mb-4 max-w-screen-xl text-sm text-slate-500">Loading showroom data...</p>}
+          {loadError && <div role="alert" className="mx-auto mb-4 flex max-w-screen-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Some showroom data could not be loaded.<button onClick={retryLoads} className="font-bold underline">Retry</button></div>}
           {activeTab === 'today' && salesOnly && <MySalesDay rooftop={selectedRooftop} leads={leads} appointments={appointments}
             onOpenLead={setSelectedLead} onOpenSms={lead=>{setReplyLeadId(lead._id);setSelectedLead(lead);}} onBookAppointment={lead=>{setBookDriveLead(lead);setIsBookDriveOpen(true);}} onNavigate={setActiveTab} />}
           {activeTab === 'today' && !salesOnly && (<>
             <DailyOversight key={selectedRooftop} rooftop={selectedRooftop} onOpenLead={setSelectedLead} onOpenSms={lead=>{setReplyLeadId(lead._id);setSelectedLead(lead);}} />
             <details className="mt-4 rounded-2xl border bg-white p-4" onToggle={event=>setManagerAnalytics(event.currentTarget.open)}><summary className="cursor-pointer font-semibold text-slate-700">CRM analytics & pipeline</summary>{managerAnalytics && <PulseDashboard key={'crm-'+selectedRooftop} rooftop={selectedRooftop} onOpenLead={setSelectedLead} onOpenSms={lead=>{setReplyLeadId(lead._id);setSelectedLead(lead);}} onBookAppointment={lead=>{setBookDriveLead(lead);setIsBookDriveOpen(true);}} />}</details>
-            <details className="mt-4 rounded-2xl border border-slate-200 bg-white p-4" onToggle={event=>setManagerInventory(event.currentTarget.open)}><summary className="cursor-pointer font-semibold text-slate-700">Team activity & inventory overview</summary>
+            <details open={managerInventory} className="mt-4 rounded-2xl border border-slate-200 bg-white p-4" onToggle={event=>setManagerInventory(event.currentTarget.open)}><summary className="cursor-pointer font-semibold text-slate-700">Team activity & inventory overview</summary>
             {managerInventory && <TodayView
               leads={leads}
               vehicles={vehicles}
@@ -370,7 +326,7 @@ function BooranSalesFloorApp() {
       </div>
 
       {/* Global Modals */}
-      <Customer360Modal key={selectedLead?._id || 'closed'}
+      {selectedLead && <Customer360Modal key={selectedLead?._id || 'closed'}
         lead={selectedLead}
         isOpen={!!selectedLead}
         onClose={() => { setSelectedLead(null); setReplyLeadId(''); }}
@@ -382,35 +338,35 @@ function BooranSalesFloorApp() {
           setBookDriveLead(l);
           setIsBookDriveOpen(true);
         }}
-      />
+      />}
 
-      <VehicleDetailModal key={selectedVehicle?._id || 'closed'}
+      {selectedVehicle && <VehicleDetailModal key={selectedVehicle?._id || 'closed'}
         vehicle={selectedVehicle}
         isOpen={!!selectedVehicle}
         onClose={() => setSelectedVehicle(null)}
         onVehicleUpdated={handleVehicleUpdated}
         onOpenLead={lead => { setSelectedVehicle(null); setSelectedLead(lead); }}
-      />
+      />}
 
-      <AddProspectModal key={`${isAddProspectOpen}-${selectedRooftop}`}
+      {isAddProspectOpen && <AddProspectModal key={`${isAddProspectOpen}-${selectedRooftop}`}
         isOpen={isAddProspectOpen}
         onClose={() => setIsAddProspectOpen(false)}
         onOpenExisting={existing => { setIsAddProspectOpen(false); setSelectedLead(existing); }}
         onLeadCreated={(newLead) => {
-          setLeads((prev) => [newLead, ...prev]);
+          leadQuery.update((prev) => [newLead, ...(prev || [])]);
           setSelectedLead(newLead);
         }}
         defaultDealership={selectedRooftop !== 'All Locations' ? selectedRooftop : 'BYD South Morang'}
-      />
+      />}
 
-      <BookTestDriveModal key={`${bookDriveLead?._id || 'new'}-${isBookDriveOpen}-${selectedRooftop}`}
+      {isBookDriveOpen && <BookTestDriveModal key={`${bookDriveLead?._id || 'new'}-${isBookDriveOpen}-${selectedRooftop}`}
         defaultDealership={selectedRooftop}
         lead={bookDriveLead}
         isOpen={isBookDriveOpen}
         onClose={() => setIsBookDriveOpen(false)}
-      />
+      />}
 
-      <NotificationCenterModal key={selectedRooftop}
+      {isNotificationsOpen && <NotificationCenterModal key={selectedRooftop}
         summary={showroomSummary}
         isOpen={isNotificationsOpen}
         onClose={() => { ++notificationVersion.current; setIsNotificationsOpen(false); }}
@@ -482,7 +438,7 @@ function BooranSalesFloorApp() {
           if (version !== notificationVersion.current) return;
           setReplyLeadId(result.data._id); setSelectedLead(result.data); setIsNotificationsOpen(false);
         }}
-      />
+      />}
 
       {/* Mobile Bottom Navigation Bar */}
       <BottomNav

@@ -1,5 +1,5 @@
 'use client';
-import { PulseDashboard } from '@/components/views/SalesOperations';
+import dynamic from 'next/dynamic';
 
 import { DailyOversight } from '@/components/views/DailyOversight';
 import { useCallback, useEffect, useState } from 'react';
@@ -10,6 +10,10 @@ import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
 import { QueryStatus } from '@/components/ui/QueryStatus';
 import { Pagination } from '@/components/ui/Pagination';
 import { ProspectNotesTrigger } from '@/components/customer/ProspectNotesTrigger';
+
+const PulseDashboard = dynamic(() => import('@/components/views/SalesOperations').then(module => module.PulseDashboard), {
+  loading: () => <p role="status" className="text-sm text-slate-600">Loading CRM analytics…</p>,
+});
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
 const link = 'text-sm font-semibold text-blue-700 hover:underline';

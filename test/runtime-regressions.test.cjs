@@ -454,6 +454,46 @@ test('permission changes remount protected content and hide the previous dealers
   harness.cleanup();
 });
 
+test('showroom lists load independently, coalesce refreshes and discard old dealership data', async () => {
+  const { hookHarness } = require('./helpers/hook-harness.cjs');
+  const harness = hookHarness(), window = new EventTarget(), document = new EventTarget();
+  document.visibilityState = 'visible';
+  const timers = [];
+  window.setInterval = callback => { timers.push(callback); return 0; };
+  const { useShowroomQuery } = load('lib/use-showroom-query.ts', { window, document }, { react: harness.react });
+  const leads = [], summaries = [];
+  const queue = requests => signal => new Promise(resolve => requests.push({ signal, resolve }));
+  const loadLeads = queue(leads), loadSummary = queue(summaries);
+  const render = site => harness.render(() => ({ leads: useShowroomQuery(site, loadLeads), summary: useShowroomQuery(site, loadSummary) }));
+  render('Hyundai');
+  for (const timer of timers) timer();
+  window.dispatchEvent(new Event('online'));
+  assert.equal(leads.length, 1);
+  assert.equal(summaries.length, 1);
+
+  leads[0].resolve({ success: true, data: ['Hyundai customer'] });
+  await new Promise(setImmediate);
+  let state = render('Hyundai');
+  assert.deepEqual(state.leads.data, ['Hyundai customer']);
+  assert.equal(state.summary.isLoading, true);
+
+  window.dispatchEvent(new Event('booran:data-changed'));
+  window.dispatchEvent(new Event('booran:data-changed'));
+  assert.equal(summaries.length, 1);
+  summaries[0].resolve({ success: true, data: 'old counts' });
+  await new Promise(setImmediate);
+  assert.equal(summaries.length, 2);
+
+  state = render('BYD');
+  assert.equal(state.leads.data, undefined);
+  assert.equal(summaries[1].signal.aborted, true);
+  summaries[1].resolve({ success: true, data: 'wrong dealership' });
+  summaries[2].resolve({ success: true, data: 'BYD counts' });
+  await new Promise(setImmediate);
+  assert.equal(render('BYD').summary.data, 'BYD counts');
+  harness.cleanup();
+});
+
 test('late lead, vehicle and notification updates cannot reopen closed dialogs or replace another selection', async () => {
   const { hookHarness, nodes } = require('./helpers/hook-harness.cjs');
   const harness = hookHarness(), window = new EventTarget();
@@ -473,6 +513,13 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
   for (const name of ['layout/Sidebar', 'layout/Header', 'layout/MobileNav', 'layout/BottomNav', 'views/TodayView', 'views/LeadsView', 'views/InventoryView', 'views/ActionItemsView', 'views/CalendarView', 'views/RooftopsView', 'views/StaffView', 'views/FeedLogsView', 'modals/Customer360Modal', 'modals/VehicleDetailModal', 'modals/AddProspectModal', 'modals/BookTestDriveModal', 'modals/NotificationCenterModal']) {
     mocks[`@/components/${name}`] = { [name.split('/').at(-1)]: () => null };
   }
+  mocks['@/components/views/DeliveryCentreView'] = { DeliveryCentreView: () => null };
+  mocks['next/dynamic'] = loader => {
+    const code = loader.toString();
+    const [, path] = code.match(/require\(['"]([^'"]+)['"]\)/);
+    const [, name] = code.match(/module\.(\w+)/);
+    return mocks[path][name];
+  };
   const pending = () => new Promise(() => {});
   let resolveReply;
   mocks['@/lib/api'] = { leadApi: { getLeads: pending, getLead: () => new Promise(resolve => { resolveReply = resolve; }) }, inventoryApi: { getVehicles: pending, getActionItems: pending }, appointmentApi: { getAppointments: pending }, unifiedApi: { getSummary: pending } };
@@ -486,7 +533,7 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
     find('layout/Header').props[`onSelect${entity}`]({ _id: 'first' }); tree = render();
     const previous = find(modal).props;
     previous.onClose(); previous[updated]({ _id: 'first', status: 'changed' }); tree = render();
-    assert.equal(find(modal).props.isOpen, false);
+    assert.equal(find(modal), undefined);
     find('layout/Header').props[`onSelect${entity}`]({ _id: 'second' });
     previous[updated]({ _id: 'first', status: 'changed' }); tree = render();
     assert.equal(find(modal).props[entity.toLowerCase()]._id, 'second');
@@ -496,12 +543,12 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
   const notifications = find('modals/NotificationCenterModal').props;
   const opening = notifications.onOpenReply({ id: 'reply', leadId: 'late-reply' });
   notifications.onClose(); resolveReply({ data: { _id: 'late-reply' } }); await opening;
-  tree = render(); assert.equal(find('modals/Customer360Modal').props.isOpen, false);
+  tree = render(); assert.equal(find('modals/Customer360Modal'), undefined);
   find('layout/Header').props.onOpenNotifications(); tree = render();
   const serviceNotifications = find('modals/NotificationCenterModal').props;
   const openingService = serviceNotifications.onOpenTradeAlert({ _id: 'service-alert', lead_id: 'late-service' });
   serviceNotifications.onClose(); resolveReply({ data: { _id: 'late-service' } }); await openingService;
-  tree = render(); assert.equal(find('modals/Customer360Modal').props.isOpen, false);
+  tree = render(); assert.equal(find('modals/Customer360Modal'), undefined);
   harness.cleanup();
 });
 
