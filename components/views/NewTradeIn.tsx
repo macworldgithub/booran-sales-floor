@@ -7,13 +7,15 @@ import { prepareInspectionPhoto } from '@/lib/inspection-photo';
 import type { Lead } from '@/lib/types';
 import { RooftopOptions } from '@/components/ui/RooftopOptions';
 import { specificDealerships } from '@/lib/locations';
+import { TradeInNotes } from '@/components/customer/TradeInNotes';
+import { TradeVehicleSpecifications } from '@/components/customer/TradeVehicleSpecifications';
 
 const field = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-base text-slate-900';
 const button = 'min-h-11 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
-const labels = { front: 'Front three-quarter', left: 'Left side', rear: 'Rear', right: 'Right side', interior: 'Interior', odometer: 'Odometer', damage: 'Damage close-up', tyres: 'Tyres' };
+const labels = { front: 'Front three-quarter', left: 'Left side', rear: 'Rear', right: 'Right side', interior: 'Interior', odometer: 'Odometer', damage: 'Damage or condition close-up', tyres: 'Tyres' };
 type Angle = keyof typeof labels;
 type Photo = { id: string; name: string; condition?: string; suggestion?: string; analysis?: 'pending' | 'unavailable' };
-type Shot = { section: Angle; notes: string; photos: Photo[] };
+type Shot = { section: Angle; notes: string; photos: Photo[]; condition?: string };
 const fields = { rego: 'Registration', vin: 'VIN', year: 'Year', make: 'Make', model: 'Model', variant: 'Variant', colour: 'Colour', transmission: 'Transmission', fuel: 'Fuel', odometer: 'Odometer (km)' };
 type VehicleField = keyof typeof fields;
 const blankVehicle = { rego: '', vin: '', year: '', make: '', model: '', variant: '', colour: '', transmission: '', fuel: '', odometer: '' };
@@ -29,6 +31,7 @@ function VehicleChecks({ lookup }: { lookup: Lookup }) {
     </dl>
     {lookup.source === 'Entered VIN' && <p>Vehicle details were unavailable. Confirm them below.</p>}
     {lookup.warnings?.map(warning => <p key={warning} className="text-amber-800">{warning}</p>)}
+    <TradeVehicleSpecifications values={lookup.vehicle_specifications} />
   </section>;
 }
 
@@ -50,6 +53,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
   const shot = shots[angle];
   const photoCount = shots.reduce((count, section) => count + section.photos.length, 0);
   const anglesCaptured = shots.filter(section => section.photos.length > 0).length;
+  const analysing = shots.some(item => item.photos.some(photo => photo.analysis === 'pending'));
   const base = `/leads/${encodeURIComponent(lead?._id || '')}/appraisals`;
   useEffect(() => {
     if (!initialLeadId) return;
@@ -106,7 +110,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
     const update = (patch: Partial<Photo>) => setShots(previous => previous.map(item => item.section === section
       ? { ...item, photos: item.photos.map(current => current.id === photo.id ? { ...current, ...patch } : current) } : item));
     void fetchApi<{ notes: string; condition: string }>(`${base}/damage-suggestion`, {
-      method: 'POST', body: JSON.stringify({ photoId: photo.id }), notifyDataChanged: false,
+      method: 'POST', body: JSON.stringify({ photoId: photo.id }), timeoutMs: 25000, notifyDataChanged: false,
     }).then(result => {
       if (result.data) update({ condition: result.data.condition, suggestion: result.data.notes, analysis: undefined });
       else update({ analysis: 'unavailable' });
@@ -121,7 +125,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
     finally { uploadInFlight.current = false; setUploading(false); }
   }
   async function submit() {
-    if (!photoCount || uploadInFlight.current) return;
+    if (anglesCaptured < shots.length || analysing || uploadInFlight.current) return;
     if (!notes.trim() && !shots.some(item => item.photos.some(photo => photo.suggestion) || item.notes.trim())) {
       throw new Error('Review the photos and add condition notes before submitting.');
     }
@@ -130,7 +134,7 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
       ...vehicle, year: Number(vehicle.year), odometer: Number(vehicle.odometer),
       notes, submitForValuation: true, requestId: requestId.current,
       walkaround: shots.map(item => ({ section: item.section, notes: item.notes,
-        condition: item.photos.some(photo => photo.condition === 'damage') ? 'damage' : item.photos.some(photo => photo.condition === 'clear') ? 'clear' : 'unchecked',
+        condition: item.condition || 'unchecked',
         photoIds: item.photos.map(photo => photo.id) })),
     }) });
     if (!result.data) throw new Error('Unable to confirm the submission. Retry to recover it.');
@@ -217,14 +221,14 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         <div className="flex flex-wrap gap-3">
           <button className="underline" type="button" onClick={() => { setError(''); setStep(0); }}>Back to vehicle</button>
           {lead && <><button className={button} type="button" onClick={() => setStep(2)}>Continue to photos</button>
-            <button type="button" className="underline" onClick={() => { setLead(null); setMatches([]); setSearch(''); setShots(shots.map(item => ({ ...item, photos: [], notes: '' }))); setNotes(''); requestId.current = ''; }}>Change customer</button></>}
+            <button type="button" className="underline" onClick={() => { setLead(null); setMatches([]); setSearch(''); setShots(shots.map(item => ({ section: item.section, photos: [], notes: '' }))); setNotes(''); requestId.current = ''; }}>Change customer</button></>}
         </div>
       </>}
       {step === 2 && <>
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
           <p className="text-xs font-semibold text-blue-800">Photo {angle + 1} of {shots.length}</p>
           <h3 className="text-lg font-bold">{labels[shot.section]}</h3>
-          <p role="status" className="mt-1 text-sm text-slate-700">{anglesCaptured} of {shots.length} angles photographed · {photoCount} {photoCount === 1 ? 'photo' : 'photos'} attached</p>
+          <p role="status" className="mt-1 text-sm text-slate-700">{anglesCaptured} of {shots.length} required views photographed · {photoCount} attached</p>
           <progress className="mt-2 block h-2 w-full accent-blue-800" aria-label="Angles photographed" max={shots.length} value={anglesCaptured} />
         </div>
         <nav className="flex flex-wrap gap-2" aria-label="Walk-around photos">{shots.map((item, index) => <button key={item.section} type="button" aria-current={index === angle ? 'step' : undefined} className={index === angle ? button : 'min-h-11 rounded border px-2 py-1'} onClick={() => setAngle(index)}>{labels[item.section]} {item.photos.length ? '✓' : ''}</button>)}</nav>
@@ -239,11 +243,17 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
         {uploading && <p role="status" className="text-sm text-blue-800">Uploading photo… You can continue through the angles.</p>}
         <div className="flex flex-wrap gap-3">{shot.photos.map(photo => <div key={photo.id} className="max-w-56 space-y-2 text-sm">
           <img alt={labels[shot.section]} src={`/api/leads/${encodeURIComponent(lead!._id)}/media/${photo.id}/content`} className="h-28 w-44 rounded object-cover" />
-          {photo.suggestion && <p>{photo.suggestion}</p>}<button type="button" className="underline" onClick={() => setShot({ photos: shot.photos.filter(item => item.id !== photo.id) })}>Remove</button>
+          {photo.suggestion && <><p>AI suggestion · {photo.suggestion}</p>
+            <button type="button" className="mr-2 underline" onClick={() => setShot({ condition: photo.condition, notes: [shot.notes, photo.suggestion].filter(Boolean).join('\n').slice(0, 2000) })}>Use suggestion</button></>}
+          {photo.analysis && <p>{photo.analysis === 'pending' ? 'Analysing photo…' : 'AI unavailable for this photo'}</p>}
+          <button type="button" className="underline" onClick={() => setShot({ photos: shot.photos.filter(item => item.id !== photo.id) })}>Remove</button>
         </div>)}</div>
+        <label className="block">Your assessment<select className={field} value={shot.condition || 'unchecked'} onChange={event => setShot({ condition: event.target.value })}>
+          <option value="unchecked">Not assessed</option><option value="clear">No visible damage</option><option value="damage">Damage or wear observed</option>
+        </select></label>
         <label className="block">Condition notes<textarea className={field} maxLength={2000} value={shot.notes} onChange={event => setShot({ notes: event.target.value })} /></label>
         <div className="flex flex-wrap gap-3"><button className="min-h-11 underline" type="button" disabled={uploading && angle === 0} onClick={() => angle ? setAngle(angle - 1) : setStep(1)}>Back</button>
-          {angle < shots.length - 1 && <button className={`${button} bg-blue-800`} type="button" onClick={() => setAngle(angle + 1)}>{shot.photos.length ? 'Next photo' : 'Skip angle'}</button>}
+          {angle < shots.length - 1 && <button className={`${button} bg-blue-800`} type="button" onClick={() => setAngle(angle + 1)}>Next view</button>}
           <button className={angle === shots.length - 1 ? `${button} bg-blue-800` : 'min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold text-blue-900'} type="button" onClick={() => setStep(3)}>Review trade-in</button>
         </div>
       </>}
@@ -267,10 +277,11 @@ export function NewTradeIn({ rooftop, initialLeadId, onSaved }: { rooftop: strin
             : <p className="text-sm">{shots.some(item => item.photos.some(photo => photo.analysis === 'pending'))
               ? 'Photo analysis is in progress. You can add your assessment now.'
               : 'AI analysis unavailable. Record your own assessment.'}</p>}</div>
-        <label className="block">Staff condition notes for valuers<textarea className={field} maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+        {lead && <TradeInNotes leadId={lead._id} notes={notes} setNotes={setNotes} field={field} />}
         {uploading && <p role="status" className="text-sm text-blue-800">Uploading photo… It will appear here when ready.</p>}
-        {!uploading && !photoCount && <p className="text-sm text-amber-900">Add at least one photo before submitting for valuation.</p>}
-        <div className="flex flex-wrap gap-3"><button className="min-h-11 underline" type="button" onClick={() => setStep(2)}>Back to photos</button><button className={`${button} bg-blue-800`} type="button" disabled={uploading || !photoCount} onClick={() => run(submit)}>Submit for valuation</button></div>
+        {!uploading && anglesCaptured < shots.length && <p className="text-sm text-amber-900">Still required: {shots.filter(item => !item.photos.length).map(item => labels[item.section]).join(', ')}.</p>}
+        {analysing && <p role="status" className="text-sm">Waiting for photo analysis…</p>}
+        <div className="flex flex-wrap gap-3"><button className="min-h-11 underline" type="button" onClick={() => setStep(2)}>Back to photos</button><button className={`${button} bg-blue-800`} type="button" disabled={uploading || analysing || anglesCaptured < shots.length} onClick={() => run(submit)}>Submit for valuation</button></div>
       </>}
     </fieldset>
     {busy && !checkingVehicle && <p role="status" className="text-sm">Working…</p>}

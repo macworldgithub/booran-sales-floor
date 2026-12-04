@@ -6,7 +6,8 @@ type Photo = { id: string; name: string; section: string; status: string };
 type Invitation = { dealership: string; status: string; expiresAt: string; sections: string[]; vehicleTypes: string[]; photos: Photo[] };
 const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900';
 const button = 'min-h-12 rounded-xl bg-slate-900 px-5 py-3 font-bold text-white disabled:opacity-50';
-const views: Record<string, string> = { front: 'Front', right: 'Right side', rear: 'Rear', left: 'Left side', interior: 'Interior / cabin' };
+const views: Record<string, string> = { front: 'Front', right: 'Right side', rear: 'Rear', left: 'Left side', interior: 'Interior / cabin',
+  odometer: 'Odometer or identification plate', damage: 'Damage or condition close-up', tyres: 'Tyres or another exterior detail' };
 
 export function TradeInSubmission({ token }: { token: string }) {
   const [info, setInfo] = useState<Invitation | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -59,11 +60,12 @@ export function TradeInSubmission({ token }: { token: string }) {
           </div>
           <label className="block">Condition and anything else we should know<textarea className={field} rows={3} maxLength={5000} value={vehicle.notes} onChange={e => update('notes',e.target.value)} /></label>
           <h2 className="text-lg font-bold">2. Add photos</h2>
-          <p className="text-sm text-slate-600">Follow the views below. At least one photo is required. You can take photos now or choose them from your gallery.</p>
+          <p className="text-sm text-slate-600">Add at least eight photos. Include the exterior, the interior if accessible, and close-ups of any wear or damage.</p>
+          <p role="status" className="text-sm">{info.photos.filter(photo => photo.status === 'ready').length} of 8 required photos uploaded</p>
           <nav aria-label="Vehicle photo views" className="flex flex-wrap gap-2">{info.sections.map(section => <button key={section} type="button" aria-pressed={view === section} className={view === section ? button : 'min-h-11 rounded-lg border px-3 py-2'} onClick={() => setView(section)}>{views[section]}</button>)}</nav>
           <label className="block font-semibold">{views[view]} photo<input className={field} type="file" accept="image/*" capture="environment" disabled={info.photos.length >= 10} onChange={e => { const file=e.target.files?.[0]; e.target.value=''; if (file) void run(() => upload(file)); }} /></label>
           {info.photos.map(photo => <div key={photo.id} className="rounded-lg border p-3 text-sm"><p>{views[photo.section]} · {photo.name} · {photo.status === 'ready' ? 'Uploaded' : 'Upload incomplete'}</p>{photo.status !== 'ready' && <button type="button" className="min-h-11 underline" onClick={() => void run(async () => { await customerTradeRequest(token,'/photos/'+photo.id,{method:'DELETE'}); await load(); })}>Remove incomplete upload to try again</button>}</div>)}
-          <button className={button} disabled={!info.photos.some(photo => photo.status === 'ready')} type="submit">{busy ? 'Saving…' : '3. Send to valuation team'}</button>
+          <button className={button} disabled={info.photos.filter(photo => photo.status === 'ready').length < 8} type="submit">{busy ? 'Saving…' : '3. Send to valuation team'}</button>
         </fieldset>
       </form>
       <button type="button" disabled={busy} className="min-h-11 text-sm text-slate-600 underline disabled:opacity-50" onClick={() => void run(async () => { await customerTradeRequest(token, '/opt-out', { method: 'POST', body: '{}' }); setInfo({ ...info, status: 'opted_out' }); })}>Opt out of dealership communications</button>

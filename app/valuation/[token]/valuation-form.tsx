@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { quoteCents } from '@/lib/vehicle-quotes';
 import { ppsrOutcome, wovrOutcome, type Appraisal } from '@/lib/appraisals';
+import { TradeVehicleSpecifications } from '@/components/customer/TradeVehicleSpecifications';
 
 type Valuation = Pick<Appraisal, 'dealership' | 'rego' | 'vin' | 'year' | 'make' | 'model' | 'variant' | 'colour'
-  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'wovr_status' | 'ppsr' | 'ai_summary' | 'notes' | 'inspection'> & { submitted: boolean };
+  | 'transmission' | 'fuel' | 'odometer' | 'registration' | 'riskFlags' | 'wovr_status' | 'ppsr' | 'ai_summary' | 'notes' | 'inspection' | 'vehicle_specifications'> & { submitted: boolean };
 const labels: Record<string, string> = { front: 'Front three-quarter', left: 'Left side', right: 'Right side', rear: 'Rear', interior: 'Interior', odometer: 'Odometer', damage: 'Damage close-up', tyres: 'Tyres' };
 
 export function ValuationForm({ token }: { token: string }) {
@@ -51,6 +52,7 @@ export function ValuationForm({ token }: { token: string }) {
           ['WOVR', wovrOutcome(valuation.wovr_status, valuation.riskFlags)],
           ['Stolen check', valuation.riskFlags ? (valuation.riskFlags.isStolen ? 'Stolen flag returned' : 'No stolen flag returned') : ''],
         ].map(([key, value]) => <div key={key}><dt className="font-semibold">{key}</dt><dd>{value || 'Unavailable'}</dd></div>)}</dl>
+        <TradeVehicleSpecifications values={valuation.vehicle_specifications} />
         <h3 className="mt-3 font-semibold">AI condition summary</h3><p className="whitespace-pre-line text-sm">{valuation.ai_summary || 'No AI summary available.'}</p>
         <h3 className="mt-3 font-semibold">Staff notes</h3><p className="whitespace-pre-line text-sm">{valuation.notes || 'No staff notes.'}</p>
       </section>

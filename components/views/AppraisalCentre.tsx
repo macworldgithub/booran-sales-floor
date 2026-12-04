@@ -1,5 +1,8 @@
 'use client';
 
+import { TradeVehicleSpecifications } from '@/components/customer/TradeVehicleSpecifications';
+import { formatLeadTimestamp } from '@/lib/dates';
+
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { fetchApi, leadApi } from '@/lib/api';
@@ -127,6 +130,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
   return <section className={card} aria-label="Appraisal detail">
     <div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-bold">{row.rego || row.vin} · {row.make} {row.model}</h2><button type="button" onClick={onClose}>Close appraisal</button></div>
     <p className="text-sm text-slate-600">{row.dealership} · VIN {row.vin || 'not recorded'} · {row.odometer?.toLocaleString() ?? '—'} km</p>
+    <TradeVehicleSpecifications values={row.vehicle_specifications} />
     {row.partner_submission ? <PartnerAppraisalDetails submission={row.partner_submission} appraisalId={row._id} />
       : row.source === 'website_appraisal' && <p className="break-all text-sm text-slate-600">Website form · {row.external_submission_id}</p>}
     {row.submitted_for_valuation_at && <>
@@ -134,7 +138,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
       <p className="text-sm">WOVR · {wovrOutcome(row.wovr_status, row.riskFlags)} · {row.valuation_state === 'approved' ? 'Approved' : 'Awaiting valuation'} · Round {row.valuation_round}</p>
       <div className="rounded border p-3 text-sm"><h3 className="font-semibold">AI condition summary</h3><p className="whitespace-pre-line">{row.ai_summary || 'AI analysis unavailable.'}</p></div>
     </>}
-    {row.valuation && <p className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Customer valuation {money(row.valuation.amount_cents)}</strong><br />Valued by {row.valuation.valued_by_name} · {new Date(row.valuation.valued_at).toLocaleString('en-AU')}{manager && row.valuation.gross_amount_cents !== undefined && <span className="block">Gross {money(row.valuation.gross_amount_cents)} · Buffer {money(row.valuation.buffer_cents || 0)}</span>}</p>}
+    {row.valuation && <p className="rounded-lg bg-emerald-50 p-3 text-sm"><strong>Customer valuation {money(row.valuation.amount_cents)}</strong><br />Valued by {row.valuation.valued_by_name} · {formatLeadTimestamp(row.valuation.valued_at)} Melbourne time{manager && row.valuation.gross_amount_cents !== undefined && <span className="block">Gross {money(row.valuation.gross_amount_cents)} · Buffer {money(row.valuation.buffer_cents || 0)}</span>}</p>}
     {manager && <section ref={priceReview} aria-label="Manager price review" className="grid scroll-mt-4 gap-3 lg:grid-cols-2">
       <div className="min-w-0 space-y-3 rounded-lg border p-3">
         <h3 className="font-bold">Valuer submissions</h3>
@@ -200,7 +204,7 @@ function AppraisalDetail({ initial, manager, onClose }: { initial: Appraisal; ma
         requestId.current = ''; setAmount(''); setOfferNotes('');
       })}>Record received offer</button>
       {row.offer_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">Offer request recorded · {request.name}</p>)}
-      {row.valuation_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">{request.name} · {request.role} · Round {request.round} · {request.delivery_status || 'Queued'}</p>)}
+      {row.valuation_requests?.map(request => <p key={request.id} className="text-sm text-slate-600">{request.name} · {request.role} · Round {request.round} · {(request.delivery_status || (request.role === 'manager' ? 'awaiting price' : 'awaiting dispatch')).replaceAll('_', ' ')}</p>)}
     </section>}
   </section>;
 }

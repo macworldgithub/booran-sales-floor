@@ -20,6 +20,7 @@ export type Appraisal = {
   riskFlags?: { isWrittenOff?: boolean; isStolen?: boolean };
   wovr_status?: 'recorded' | 'clear' | 'unavailable';
   registration?: { status?: string; expiryDate?: string };
+  vehicle_specifications?: Record<string, string | number>;
   ai_summary?: string; submitted_for_valuation_at?: string; valuation_round?: number; valuation_state?: 'awaiting_offers' | 'approved';
   valuation_requests?: { id: string; name: string; role: string; round: number; requested_at: string; expires_at: string; delivery_status?: string }[];
   inspection?: { section: string; condition: string; notes: string; photos: { id: string; name: string }[] }[];
