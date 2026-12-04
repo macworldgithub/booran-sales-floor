@@ -73,3 +73,11 @@ test('downloadDailyPulsePdf fetches pdf endpoint and triggers file download', as
   assert.ok(requestedUrl.includes('userName=Quoc+Truong'));
   assert.equal(downloadedFilename, 'daily-pulse-wrap-2026-11-24.pdf');
 });
+
+test('Pulse download shows a specific report permission error', async () => {
+  const api = load('lib/daily-traffic.ts', { './api': {} }, {
+    fetch: async () => Response.json({ success: false, error: 'You do not have access to this report location.' }, { status: 403 }),
+  });
+  await assert.rejects(api.downloadDailyPulsePdf({ date: '2026-12-04' }, 'South Morang Cluster', null, 'week'),
+    /You do not have access to this report location/);
+});

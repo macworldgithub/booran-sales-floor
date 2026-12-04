@@ -45,7 +45,10 @@ export async function downloadDailyPulsePdf(data:TrafficData,scope:string,user?:
  const endpoint='/api/daily-traffic/pdf?'+params.toString();
  try{
   const res=await fetch(endpoint,{method:'GET',headers:{Accept:'application/pdf, text/html, */*'}});
-  if(!res.ok)throw new Error('Pulse report could not be generated. Please retry.');
+  if(!res.ok){
+   const detail=res.headers.get('content-type')?.includes('application/json')?await res.json().catch(()=>null):null;
+   throw new Error(typeof detail?.error==='string'?detail.error:'Pulse report could not be generated. Please retry.');
+  }
   const contentType=res.headers.get('content-type')||'';
   if(contentType.includes('application/pdf')){
    const blob=await res.blob();
