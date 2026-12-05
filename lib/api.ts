@@ -22,6 +22,7 @@ let sessionGeneration = 0;
 type RecordingUpload = { id: string; chunkSize: number; offset: number; generation: number };
 const recordingUploads = new WeakMap<File, Map<string, RecordingUpload>>();
 export function advanceSessionGeneration() { sessionGeneration += 1; }
+export function getSessionGeneration() { return sessionGeneration; }
 
 // Same-origin proxy keeps the HttpOnly session cookie on the frontend origin.
 export function getBaseUrl(): string { return '/api'; }

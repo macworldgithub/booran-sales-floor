@@ -499,6 +499,8 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
   const harness = hookHarness(), window = new EventTarget();
   window.location = { href: 'https://floor.test/' };
   window.setInterval = () => 0;
+  window.setTimeout = () => 0;
+  window.clearTimeout = () => {};
   const mocks = { react: harness.react, '@/lib/auth': { useAuth: () => ({ user: { role: 'manager' }, locations: [] }) } };
   mocks['@/components/views/SalesWorkspace'] = { MySalesDay: () => null, TeamActivity: () => null };
   mocks['@/components/views/DailyOversight'] = { DailyOversight: () => null };

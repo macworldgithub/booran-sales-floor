@@ -16,6 +16,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { BottomNav } from '@/components/layout/BottomNav';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { dashboardViewer, prefetchDashboardSummary, type DashboardName } from '@/lib/use-dashboard-summary';
 import {
   leadApi,
   inventoryApi,
@@ -88,6 +89,24 @@ function BooranSalesFloorApp() {
   const [requestedRooftop, updateSelectedRooftop] = useState('');
   const { scopes, defaultScope } = dealershipSelection(locations, user);
   const selectedRooftop = scopes.includes(requestedRooftop) ? requestedRooftop : defaultScope;
+  const viewer = dashboardViewer(user);
+  useEffect(() => {
+    if (!viewer || !selectedRooftop || role === 'contractor' || isDepartmentRole(role)) return;
+    const defaults = { today: { rooftop: selectedRooftop }, dp: { rooftop: selectedRooftop, period: 'mtd' },
+      pulse: { rooftop: selectedRooftop, period: 'today' } };
+    const names: DashboardName[] = ['today', 'dp', 'pulse'];
+    const warm = (name: DashboardName) => prefetchDashboardSummary(name, viewer, defaults[name]).catch(() => {});
+    const active = names.find(name => name === activeTab && canOpenTab(name, role));
+    if (active) void warm(active);
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      for (const name of names) {
+        if (cancelled || document.visibilityState !== 'visible') break;
+        if (name !== active && canOpenTab(name, role)) await warm(name);
+      }
+    }, 1500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [activeTab, role, selectedRooftop, viewer]);
   const smsReplies = useSmsNotifications(selectedRooftop, showNotifications);
   const managerNotes = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '');
   const approvedTrades = useManagerNoteAlerts(selectedRooftop, showNotifications ? user?.id || '' : '', 'trade_valuation_approved');

@@ -21,15 +21,31 @@ test('DP navigation and API filters preserve management access and explicit site
 test('changing a DP financial scope hides prior results and ignores a late response after revoking management access',async t=>{
  const harness=hookHarness();t.after(()=>harness.cleanup());let user={id:'dp',role:'dealer_principal',site:'Site A',allowedSites:['Site A','Site B']},rooftop='Site A';const pending=[];
  const empty=()=>null,modules=Object.fromEntries(['DpSales','DpInventory','DpBenchmark','DpService','DpKpi','DpHealth'].map(name=>[name,empty]));
+ const window={setInterval:()=>1,clearInterval(){},addEventListener(){},removeEventListener(){}},document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+ const dashboard=load('lib/use-dashboard-summary.ts',{react:harness.react,'./api':{getSessionGeneration:()=>0,fetchApi:(endpoint,options)=>new Promise(resolve=>pending.push({endpoint,options,resolve}))}},{window,document});
  const {DealerPrincipalDashboard}=load('components/dp/DealerPrincipalDashboard.tsx',{
-  react:harness.react,'@/lib/auth':{useAuth:()=>({user})},'@/lib/api':{},'@/lib/dp-dashboard':{dpApi:{summary:(params,options)=>new Promise(resolve=>pending.push({params,options,resolve}))},dpNumber:String,dpMoney:String},
-  '@/lib/use-refresh-on-resume':{useRefreshOnResume(){}},'@/lib/use-paginated-query':{},'@/lib/use-dialog':{},'@/components/ui/QueryStatus':{QueryStatus:empty},'@/components/ui/Pagination':{},'@/components/ui/RooftopOptions':{RooftopOptions:empty},
+  react:harness.react,'@/lib/auth':{useAuth:()=>({user})},'@/lib/api':{},'@/lib/dp-dashboard':{dpApi:{},dpNumber:String,dpMoney:String},
+  '@/lib/use-dashboard-summary':dashboard,'@/lib/use-paginated-query':{},'@/lib/use-dialog':{},'@/components/ui/QueryStatus':{QueryStatus:empty},'@/components/ui/Pagination':{},'@/components/ui/RooftopOptions':{RooftopOptions:empty},
   './DpModules':modules,'./DpControls':{DpSettingsForm:empty,DpServiceForm:empty},
- },{window:{setInterval:()=>1,addEventListener(){},removeEventListener(){}},clearInterval(){},document:{visibilityState:'visible'}});
+ },{window,document});
  const render=()=>harness.render(()=>DealerPrincipalDashboard({rooftop,onRooftopChange(){},onOpenLead(){},onOpenVehicle(){}}));render();pending[0].resolve({data:fixture('Site A')});await tick();let tree=render();
  assert.ok(nodes(tree).some(node=>node.props?.['aria-label']==='DP group headline KPIs'));
- rooftop='Site B';tree=render();assert.equal(pending[0].options.signal.aborted,true);assert.ok(!nodes(tree).some(node=>node.props?.['aria-label']==='DP group headline KPIs'));
- user={...user,role:'sales_consultant'};assert.equal(render(),null);assert.equal(pending[1].options.signal.aborted,true);pending[1].resolve({data:fixture('Site B')});await tick();assert.equal(render(),null);assert.equal(pending.length,2);
+ nodes(tree).find(node=>node.type==='button'&&node.props.children==='Refresh dashboard').props.onClick();
+ rooftop='Site B';tree=render();assert.equal(pending[1].options.signal.aborted,true);assert.ok(!nodes(tree).some(node=>node.props?.['aria-label']==='DP group headline KPIs'));
+ user={...user,role:'sales_consultant'};assert.equal(render(),null);assert.equal(pending[2].options.signal.aborted,true);pending[1].resolve({data:fixture('Site A')});pending[2].resolve({data:fixture('Site B')});await tick();assert.equal(render(),null);assert.equal(pending.length,3);
+});
+
+test('a prefetched DP summary is available on the first render in its authorised scope', async t=>{
+ const harness=hookHarness();t.after(harness.cleanup);
+ const window={setInterval:()=>1,clearInterval(){},addEventListener(){},removeEventListener(){}},document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+ const report={...fixture('Site A'),computedAt:new Date().toISOString()};
+ const {dashboardViewer,prefetchDashboardSummary,useDashboardSummary}=load('lib/use-dashboard-summary.ts',{
+  react:harness.react,'./api':{getSessionGeneration:()=>0,fetchApi:async()=>({data:report})},
+ },{window,document});
+ const viewer=dashboardViewer({id:'manager',role:'dealer_principal',site:'Site A',allowedSites:['Site A']});
+ await prefetchDashboardSummary('dp',viewer,{rooftop:'Site A',period:'mtd'});
+ assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,{period:'mtd',rooftop:'Site A'})).data,report);
+ assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,{period:'mtd',rooftop:'Site B'})).data,undefined);
 });
 
 test('service form preserves retry identity and revision after a lost response, validates sample pairs and saves weighted totals',async t=>{

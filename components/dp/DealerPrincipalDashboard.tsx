@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { inventoryApi, leadApi } from '@/lib/api';
 import type { Lead, Vehicle } from '@/lib/types';
-import { dpApi, dpMoney, dpNumber, exportDpReport, type DpReport, type SaleDetail, type StockDetail, type WarrantyDetail, type DpDetail } from '@/lib/dp-dashboard';
-import { useRefreshOnResume } from '@/lib/use-refresh-on-resume';
+import { dpApi, dpMoney, dpNumber, exportDpReport, type SaleDetail, type StockDetail, type WarrantyDetail, type DpDetail } from '@/lib/dp-dashboard';
+import { dashboardViewer, useDashboardSummary } from '@/lib/use-dashboard-summary';
 import { usePaginatedQuery } from '@/lib/use-paginated-query';
 import { useDialog } from '@/lib/use-dialog';
 import { QueryStatus } from '@/components/ui/QueryStatus';
@@ -17,14 +17,10 @@ type Props={rooftop:string;onRooftopChange:(site:string)=>void;onOpenLead:(lead:
 type Selection={kind:'sales'|'inventory'|'service'|'warranty';aging?:boolean};
 export function DealerPrincipalDashboard({rooftop,onRooftopChange,onOpenLead,onOpenVehicle}:Props) {
  const {user}=useAuth(),allowed=Boolean(user&&['super_admin','dealer_principal','general_manager','sales_manager','manager'].includes(user.role));
- const [period,setPeriod]=useState('mtd'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[tab,setTab]=useState('overview'),[revision,setRevision]=useState(0);
+ const [period,setPeriod]=useState('mtd'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[tab,setTab]=useState('overview');
  const params:Record<string,string|number>={rooftop,period,...(period==='custom'?{from,to}:{})};
- const scope=JSON.stringify([user?.id,user?.role,user?.site,user?.allowedSites,params]);
- const [stored,setStored]=useState<{key:string;data:DpReport}|null>(null),[error,setError]=useState<string|null>(null),[loading,setLoading]=useState(false);
- const data=stored?.key===scope?stored.data:null,refresh=useCallback(()=>setRevision(value=>value+1),[]);
- useRefreshOnResume(refresh);
- useEffect(()=>{if(!allowed)return;const timer=window.setInterval(()=>{if(document.visibilityState==='visible')refresh();},15000);window.addEventListener('booran:data-changed',refresh);return()=>{clearInterval(timer);window.removeEventListener('booran:data-changed',refresh);};},[allowed,refresh]);
- useEffect(()=>{if(!allowed)return;const controller=new AbortController();setError(null);setLoading(true);dpApi.summary(params,{signal:controller.signal}).then(result=>{if(!controller.signal.aborted&&result.data)setStored({key:scope,data:result.data});}).catch(reason=>{if(!controller.signal.aborted)setError(reason.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[scope,revision,allowed]);
+ const viewer=dashboardViewer(allowed?user:null),scope=JSON.stringify([viewer,params]);
+ const {data,error,loading,refresh,stale}=useDashboardSummary('dp',viewer,params);
  const [selection,setSelection]=useState<Selection|null>(null),[actionError,setActionError]=useState(''),[opening,setOpening]=useState(false),[syncing,setSyncing]=useState(false),[syncNotice,setSyncNotice]=useState('');
  const operation=useRef(0),syncLock=useRef(false);
  useEffect(()=>{operation.current++;setSelection(null);setActionError('');setOpening(false);setSyncNotice('');setSyncing(false);syncLock.current=false;return()=>{operation.current++;};},[scope]);
@@ -35,7 +31,7 @@ export function DealerPrincipalDashboard({rooftop,onRooftopChange,onOpenLead,onO
  const moduleProps=data?{data,onDetails,onOpenStock:(id:string)=>void open(id,'vehicle'),onSite:(site:string)=>{onRooftopChange(site);setTab('overview');}}:null;
  const renderers:Record<string,React.ReactNode>=moduleProps?{sales:<DpSales {...moduleProps}/>,inventory:<DpInventory {...moduleProps}/>,benchmark:<DpBenchmark {...moduleProps}/>,service:<DpService {...moduleProps}/>} : {};
  return <div className="min-w-0 space-y-5" aria-label="Dealer Principal live dashboard">
- <header className="rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 p-5 text-white shadow-sm sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-3"><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-200">Good Showroom</p><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-bold text-emerald-200">LIVE VIEW</span></div><h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Dealer Principal</h1><p className="mt-2 text-sm text-blue-100">{rooftop==='All Locations'?'Group performance across your authorised dealerships':rooftop} · Australia/Melbourne</p></div><div className="flex flex-wrap gap-2"><button className={dpButton} disabled={loading} onClick={refresh}>{loading?'Refreshing…':'Refresh dashboard'}</button>{data&&<button className={dpButton} onClick={()=>exportDpReport(data)}>Export report</button>}</div></div><p className="mt-4 text-xs text-blue-200">Updates every 15 seconds{data?` · Last refreshed ${new Date(data.computedAt).toLocaleString('en-AU',{timeZone:'Australia/Melbourne'})}`:''}</p></header>
+ <header className="rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 p-5 text-white shadow-sm sm:p-7"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-3"><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-200">Good Showroom</p><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-bold text-emerald-200">LIVE VIEW</span></div><h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Dealer Principal</h1><p className="mt-2 text-sm text-blue-100">{rooftop==='All Locations'?'Group performance across your authorised dealerships':rooftop} · Australia/Melbourne</p></div><div className="flex flex-wrap gap-2"><button className={dpButton} disabled={loading} onClick={refresh}>{loading?'Refreshing…':'Refresh dashboard'}</button>{data&&<button className={dpButton} onClick={()=>exportDpReport(data)}>Export report</button>}</div></div><p className="mt-4 text-xs text-blue-200">{data?`Last updated ${new Date(data.computedAt).toLocaleString('en-AU',{timeZone:'Australia/Melbourne'})}`:'Preparing dashboard…'}{stale?' · Update delayed':''}</p></header>
  <section className={`${dpCard} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`} aria-label="Dealer Principal report filters"><label className="text-xs font-semibold text-slate-600">Site / group<select aria-label="DP site" className={dpField} value={rooftop} onChange={event=>onRooftopChange(event.target.value)}><RooftopOptions allValue="All Locations" /></select></label><label className="text-xs font-semibold text-slate-600">Reporting period<select aria-label="DP reporting period" className={dpField} value={period} onChange={event=>{const next=event.target.value;if(next==='custom'){setFrom(data?.range.first||'');setTo(data?.range.last||'');}setPeriod(next);}}><option value="mtd">Month to date</option><option value="ytd">Year to date</option><option value="custom">Custom dates</option></select></label>{period==='custom'?<><label className="text-xs font-semibold text-slate-600">From<input aria-label="DP report from" type="date" max={data?.range.today} value={from} onChange={event=>setFrom(event.target.value)} className={dpField}/></label><label className="text-xs font-semibold text-slate-600">To<input aria-label="DP report to" type="date" max={data?.range.today} value={to} onChange={event=>setTo(event.target.value)} className={dpField}/></label></>:<div className="flex items-end text-xs text-slate-500 sm:col-span-2">{data?`${data.range.first} to ${data.range.last} · sales and service period`:'Loading report period…'}</div>}</section>
  <QueryStatus error={error} isLoading={!data&&!error} onRetry={refresh}/>{actionError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
  {data&&<>

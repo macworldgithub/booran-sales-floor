@@ -17,7 +17,7 @@ const defaultMocks = (harness, queryData = []) => ({
   '@/lib/locations': load('lib/locations.ts'),
   '@/lib/api': { fetchApi: async () => ({ success: true, data: [] }) },
   '@/lib/crm-report': { crmQuery: () => '', exportCrmReport: () => {}, priorityLeads: () => {}, rateText: () => '' },
-  '@/lib/use-refresh-on-resume': { useRefreshOnResume: () => {} },
+  '@/lib/use-dashboard-summary': { dashboardViewer: () => 'manager', useDashboardSummary: () => ({ refresh() {} }) },
   '@/lib/use-paginated-query': {
     usePaginatedQuery: () => ({
       data: queryData,

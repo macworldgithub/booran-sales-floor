@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; controller.abort(); };
   }, [revision]);
   useEffect(() => {
-    const expired = () => { sessionVersion.current += 1; setUser(null); setAuthError(null); setIsLoading(false); };
+    const expired = () => { advanceSessionGeneration(); sessionVersion.current += 1; setUser(null); setAuthError(null); setIsLoading(false); };
     window.addEventListener('booran:unauthorized', expired);
     const changed = (event: StorageEvent) => {
       if (event.key !== 'booran:session-changed') return;

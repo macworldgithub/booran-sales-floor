@@ -4,9 +4,9 @@ import {Activity,ArrowDownRight,ArrowUpRight,CalendarDays,CheckCircle2,Clock3,Do
 import {fetchApi} from '@/lib/api';
 import {useAuth} from '@/lib/auth';
 import {isSpecificDealership} from '@/lib/locations';
-import {useRefreshOnResume} from '@/lib/use-refresh-on-resume';
+import {dashboardViewer,useDashboardSummary} from '@/lib/use-dashboard-summary';
 import {usePaginatedQuery} from '@/lib/use-paginated-query';
-import {CrmReport,PriorityLead,crmQuery,exportCrmReport,priorityLeads,rateText} from '@/lib/crm-report';
+import {CrmReport,PriorityLead,exportCrmReport,priorityLeads,rateText} from '@/lib/crm-report';
 import {Lead} from '@/lib/types';
 import {QueryStatus} from '@/components/ui/QueryStatus';
 import {Pagination} from '@/components/ui/Pagination';
@@ -25,12 +25,11 @@ type Props={rooftop:string;onOpenLead:(lead:Lead)=>void;onOpenSms?:(lead:Lead)=>
 export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointment}:Props) {
   const {user}=useAuth(),manager=['super_admin','manager','dealer_principal','general_manager','sales_manager'].includes(user?.role || '');
   const [period,setPeriod]=useState('today'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[source,setSource]=useState(''),[vehicleType,setVehicleType]=useState(''),[staff,setStaff]=useState('');
-  const [report,setReport]=useState<{key:string;data:CrmReport}|null>(null),[error,setError]=useState<string|null>(null),[revision,setRevision]=useState(0),[filter,setFilter]=useState('all'),[page,setPage]=useState(1),[search,setSearch]=useState(''),[handled,setHandled]=useState(false);
+  const [filter,setFilter]=useState('all'),[page,setPage]=useState(1),[search,setSearch]=useState(''),[handled,setHandled]=useState(false);
   const [selected,setSelected]=useState<{row:PriorityLead;action:string}|null>(null),[view,setView]=useState('cards'),[mode,setMode]=useState('priority');
   const params:Record<string,string|number>={rooftop,...(period==='custom'&&from&&to?{from,to}:{period:period==='custom'?'today':period}),...(source?{source}:{}),...(vehicleType?{vehicleType}:{}),...(staff&&manager?{staff}:{})};
-  const key=JSON.stringify(params),data=report?.key===key?report.data:null;
-  const refresh=useCallback(()=>setRevision(value=>value+1),[]);
-  useRefreshOnResume(refresh);
+  const viewer=dashboardViewer(user),key=JSON.stringify([viewer,params]);
+  const {data,error,refresh,stale}=useDashboardSummary('pulse',viewer,params);
   const rows=usePaginatedQuery(priorityLeads,{...params,filter,page,limit:10,search,handled:String(handled),notesPreview:'true'},setPage);
   const [people,setPeople]=useState<{id:string;name:string}[]>([]);
   const customerRequest=useRef<AbortController|null>(null),[customerError,setCustomerError]=useState('');
@@ -41,18 +40,12 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
     catch(reason){if(!controller.signal.aborted)setCustomerError((reason as Error).message);}
   };
   useEffect(()=>{if(!manager)return;const controller=new AbortController();fetchApi<{id:string;name:string}[]>('/team-activity?directory=true&rooftop='+encodeURIComponent(rooftop),{signal:controller.signal}).then(result=>{if(!controller.signal.aborted)setPeople(result.data||[]);}).catch(()=>{});return()=>controller.abort();},[manager,rooftop]);
-  useEffect(()=>{
-    const controller=new AbortController();setError(null);
-    fetchApi<CrmReport>('/crm/report?'+crmQuery(JSON.parse(key)),{signal:controller.signal,timeoutMs:45000}).then(result=>{if(!controller.signal.aborted&&result.data)setReport({key,data:result.data});}).catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});
-    return()=>controller.abort();
-  },[key,revision]);
   useEffect(()=>{setPage(1);setSelected(null);},[key]);
   useEffect(()=>{
-    const update=()=>{refresh();rows.refresh();};
-    const timer=window.setInterval(()=>{if(document.visibilityState==='visible')update();},30000);
-    window.addEventListener('booran:data-changed',update);
-    return()=>{clearInterval(timer);window.removeEventListener('booran:data-changed',update);};
-  },[refresh,rows.refresh]);
+    const timer=window.setInterval(()=>{if(document.visibilityState==='visible')rows.refresh();},30000);
+    window.addEventListener('booran:data-changed',rows.refresh);
+    return()=>{clearInterval(timer);window.removeEventListener('booran:data-changed',rows.refresh);};
+  },[rows.refresh]);
   const drill=(next:string)=>{setFilter(next);setPage(1);document.getElementById('crm-priority-actions')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const saved=()=>{setSelected(null);refresh();rows.refresh();};
   const prioritySection=(<section id="crm-priority-actions" className={card+' scroll-mt-4'} aria-label="Prioritised customer actions">
@@ -85,6 +78,7 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
       {manager&&<label className="text-xs font-semibold text-slate-600">Salesperson<select className={field+' mt-1'} value={staff} onChange={e=>setStaff(e.target.value)}><option value="">Entire authorised team</option>{people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
       {period==='custom'&&(!from||!to)&&<p className="text-xs text-amber-800">Choose both dates. Today is shown until the range is complete.</p>}
     </div></details>
+    {data&&<p className="text-xs text-slate-600">Last updated {new Date(data.computedAt).toLocaleTimeString('en-AU',{timeZone:'Australia/Melbourne'})} Melbourne time{stale?' · Update delayed':''}</p>}
     <QueryStatus error={error} isLoading={!data&&!error} onRetry={refresh}/>
     {customerError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{customerError}</p>}
     {data&&<>

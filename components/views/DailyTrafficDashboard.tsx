@@ -1,10 +1,10 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useAuth} from '@/lib/auth';
 import {appointmentApi,leadApi,salesWorkApi} from '@/lib/api';
 import type {Lead} from '@/lib/types';
-import {trafficApi,trafficColumns,missingActionLabels,downloadDailyPulsePdf,pulseReportDates,type PulsePeriod,type TrafficData,type TrafficMember,type TrafficProgress,type TrafficMetric,type TrafficState,type TrafficAction,type TrafficQueueRow,type DiaryItem} from '@/lib/daily-traffic';
-import {useRefreshOnResume} from '@/lib/use-refresh-on-resume';
+import {trafficApi,trafficColumns,missingActionLabels,downloadDailyPulsePdf,pulseReportDates,type PulsePeriod,type TrafficMember,type TrafficProgress,type TrafficMetric,type TrafficState,type TrafficAction,type TrafficQueueRow,type DiaryItem} from '@/lib/daily-traffic';
+import {dashboardViewer,useDashboardSummary} from '@/lib/use-dashboard-summary';
 import {usePaginatedQuery} from '@/lib/use-paginated-query';
 import {useDialog} from '@/lib/use-dialog';
 import {QueryStatus} from '@/components/ui/QueryStatus';
@@ -31,13 +31,10 @@ type Props={rooftop:string;onOpenLead:(lead:Lead)=>void;onOpenSms?:(lead:Lead)=>
 export function DailyTrafficDashboard({rooftop,onOpenLead,onOpenSms}:Props) {
  const {user}=useAuth(),manager=Boolean(user&&['super_admin','dealer_principal','general_manager','sales_manager','manager'].includes(user.role));
  const allowed=manager||user?.role==='sales_consultant';
- const [date,setDate]=useState(''),[revision,setRevision]=useState(0),[stored,setStored]=useState<{key:string;data:TrafficData}|null>(null),[error,setError]=useState<string|null>(null);
+ const [date,setDate]=useState('');
  const [selection,setSelection]=useState<Selection|null>(null),[queue,setQueue]=useState<'unassigned'|'overdue'|'approvals'|null>(null),[showEmpty,setShowEmpty]=useState(false),[tools,setTools]=useState(false);
- const scope=JSON.stringify([user?.id,user?.role,user?.site,user?.allowedSites,rooftop,date]),data=stored?.key===scope?stored.data:null;
- const refresh=useCallback(()=>setRevision(value=>value+1),[]);
- useRefreshOnResume(refresh);
- useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==='visible')refresh();},20000);window.addEventListener('booran:data-changed',refresh);return()=>{clearInterval(timer);window.removeEventListener('booran:data-changed',refresh);};},[refresh]);
- useEffect(()=>{if(!allowed)return;const controller=new AbortController();setError(null);trafficApi.summary({rooftop,...(date?{date}:{})},{signal:controller.signal}).then(result=>{if(!controller.signal.aborted&&result.data)setStored({key:scope,data:result.data});}).catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});return()=>controller.abort();},[scope,rooftop,date,revision,allowed]);
+ const viewer=dashboardViewer(allowed?user:null),scope=JSON.stringify([viewer,rooftop,date]);
+ const {data,error,refresh,revision,stale}=useDashboardSummary('today',viewer,date?{rooftop,date}:{rooftop});
  const [pulseBusy,setPulseBusy]=useState<PulsePeriod|null>(null),[pulseError,setPulseError]=useState('');
  async function exportPulse(period:PulsePeriod){setPulseBusy(period);setPulseError('');try{await downloadDailyPulsePdf(data!,rooftop,user,period);}catch(reason){setPulseError((reason as Error).message);}finally{setPulseBusy(null);}}
  const actionVersion=useRef(0),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('');
@@ -49,7 +46,7 @@ export function DailyTrafficDashboard({rooftop,onOpenLead,onOpenSms}:Props) {
  const people=data?.members.filter(person=>showEmpty||person.newCustomers||person.diary?.total||person.targets.tasksCompleted||Object.values(person.counts).some(Boolean))||[];
  const member=data?.members.find(person=>person.id===selection?.member);
  return <section aria-label={manager?'Daily manager traffic lights':'My daily traffic lights'} className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-  <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Daily PULSE</p><h2 className="text-xl font-extrabold">{manager?'Manager workday':'My workday'}</h2><p className="text-xs text-slate-600">Australia/Melbourne · Refreshes every 20 seconds{data?` · Updated ${format(data.computedAt)}`:''}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Workday<input aria-label="Workday" type="date" value={date||data?.date||''} max={data?.today} onChange={event=>setDate(event.target.value)} className="mt-1 block min-h-11 rounded-lg border p-2"/></label><button className={button} onClick={()=>setDate('')}>Today</button><button className={button} onClick={refresh}>Refresh overview</button>{manager&&data&&<><button className={button} disabled={pulseBusy!==null} onClick={()=>void exportPulse('day')}>{pulseBusy==='day'?'Preparing Daily PULSE…':'Export Daily PULSE / Traffic'}</button>{(['week','month'] as const).map(period=>{const range=pulseReportDates(data.date,period),label=period==='week'?'Weekly':'Monthly';return <button key={period} className={button} disabled={pulseBusy!==null} title={`${range.startDate} 12:00am - ${range.endDate} 11:59pm · Australia/Melbourne`} onClick={()=>void exportPulse(period)}>{pulseBusy===period?`Preparing ${label} PULSE…`:`Export ${label} PULSE`}</button>;})}</>}</div></header>
+  <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Daily PULSE</p><h2 className="text-xl font-extrabold">{manager?'Manager workday':'My workday'}</h2><p className="text-xs text-slate-600">Australia/Melbourne{data?` · Last updated ${new Date(data.computedAt).toLocaleTimeString('en-AU',{timeZone:'Australia/Melbourne'})}`:''}{stale?' · Update delayed':''}</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Workday<input aria-label="Workday" type="date" value={date||data?.date||''} max={data?.today} onChange={event=>setDate(event.target.value)} className="mt-1 block min-h-11 rounded-lg border p-2"/></label><button className={button} onClick={()=>setDate('')}>Today</button><button className={button} onClick={refresh}>Refresh overview</button>{manager&&data&&<><button className={button} disabled={pulseBusy!==null} onClick={()=>void exportPulse('day')}>{pulseBusy==='day'?'Preparing Daily PULSE…':'Export Daily PULSE / Traffic'}</button>{(['week','month'] as const).map(period=>{const range=pulseReportDates(data.date,period),label=period==='week'?'Weekly':'Monthly';return <button key={period} className={button} disabled={pulseBusy!==null} title={`${range.startDate} 12:00am - ${range.endDate} 11:59pm · Australia/Melbourne`} onClick={()=>void exportPulse(period)}>{pulseBusy===period?`Preparing ${label} PULSE…`:`Export ${label} PULSE`}</button>;})}</>}</div></header>
   {pulseError&&<p role="alert" className="text-sm text-red-700">{pulseError}</p>}
   <QueryStatus error={error} isLoading={!data&&!error} onRetry={refresh}/>
   {data&&<>
