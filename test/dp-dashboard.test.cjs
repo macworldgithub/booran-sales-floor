@@ -6,7 +6,7 @@ function load(file,mocks={},bindings={}) {
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const settings={widgets:['sales','inventory','benchmark','service'],customKpis:[],serviceTargets:{}};
-const fixture=site=>({sites:[site],availableSites:[site],computedAt:'2026-11-20T00:00:00Z',timezone:'Australia/Melbourne',range:{first:'2026-11-01',last:'2026-11-20',today:'2026-11-20'},settings,modules:[],
+const fixture=site=>({sites:[site],availableSites:[site],computedAt:new Date().toISOString(),timezone:'Australia/Melbourne',range:{first:'2026-11-01',last:'2026-11-20',today:'2026-11-20'},settings,modules:[],
  sales:{units:7,target:10,financialCoverage:100},inventory:{units:10,hotModels:[]},service:{csiResponses:0,records:0,bookings:0,health:'unknown',departments:[]},alerts:[],customKpis:[],sources:[],definitions:{},benchmarks:[]});
 
 test('DP navigation and API filters preserve management access and explicit site/date scope',async()=>{
@@ -46,6 +46,22 @@ test('a prefetched DP summary is available on the first render in its authorised
  await prefetchDashboardSummary('dp',viewer,{rooftop:'Site A',period:'mtd'});
  assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,{period:'mtd',rooftop:'Site A'})).data,report);
  assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,{period:'mtd',rooftop:'Site B'})).data,undefined);
+});
+
+test('a dashboard stops displaying a summary at the one-minute limit during a pending refresh', async t=>{
+ const harness=hookHarness();t.after(harness.cleanup);
+ const window={setInterval:()=>1,clearInterval(){},addEventListener(){},removeEventListener(){}},document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+ const now=Date.now();let readTime=now,calls=0;
+ const report={...fixture('Site A'),computedAt:new Date(now).toISOString()};
+ const {dashboardViewer,prefetchDashboardSummary,useDashboardSummary}=load('lib/use-dashboard-summary.ts',{
+  react:harness.react,'./api':{getSessionGeneration:()=>0,fetchApi:()=>++calls===1?Promise.resolve({data:report}):new Promise(()=>{})},
+ },{window,document,Date:{now:()=>readTime,parse:Date.parse}});
+ const viewer=dashboardViewer({id:'manager',role:'dealer_principal',site:'Site A',allowedSites:['Site A']}),params={period:'mtd',rooftop:'Site A'};
+ await prefetchDashboardSummary('dp',viewer,params);
+ readTime=now+59999;
+ assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,params)).data,report);
+ readTime=now+60000;
+ assert.equal(harness.render(()=>useDashboardSummary('dp',viewer,params)).data,undefined);
 });
 
 test('service form preserves retry identity and revision after a lost response, validates sample pairs and saves weighted totals',async t=>{

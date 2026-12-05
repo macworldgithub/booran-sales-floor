@@ -13,10 +13,12 @@ type Summary = DashboardData[DashboardName];
 type Params = Record<string, string | number>;
 
 const dashboards = {
-  today: { endpoint: '/daily-traffic', interval: 5000, targetAge: 15000, retainFor: 120000 },
-  dp: { endpoint: '/dp/dashboard', interval: 15000, targetAge: 60000, retainFor: 180000 },
-  pulse: { endpoint: '/crm/report', interval: 10000, targetAge: 60000, retainFor: 180000 },
+  today: { endpoint: '/daily-traffic', interval: 5000 },
+  dp: { endpoint: '/dp/dashboard', interval: 10000 },
+  pulse: { endpoint: '/crm/report', interval: 10000 },
 };
+const maxAge = 60000;
+const prefetchAge = 30000;
 const summaries = new Map<string, Summary>();
 type SummaryRequest = { promise: Promise<Summary>; controller: AbortController; readers: number };
 const requests = new Map<string, SummaryRequest>();
@@ -82,9 +84,9 @@ function requestSummary(name: DashboardName, key: string, query: string, refresh
   } };
 }
 
-function recentSummary(name: DashboardName, key: string, now: number) {
+function recentSummary(key: string, now: number) {
   const summary = summaries.get(key);
-  return summary && now - Date.parse(summary.computedAt) < dashboards[name].retainFor ? summary : undefined;
+  return summary && now - Date.parse(summary.computedAt) < maxAge ? summary : undefined;
 }
 
 export async function prefetchDashboardSummary(name: DashboardName, viewer: string, params: Params) {
@@ -92,12 +94,12 @@ export async function prefetchDashboardSummary(name: DashboardName, viewer: stri
   const query = dashboardQuery(params);
   const key = keyFor(name, viewer, query);
   const summary = summaries.get(key);
-  if (summary && Date.now() - Date.parse(summary.computedAt) < dashboards[name].targetAge) return;
+  if (summary && Date.now() - Date.parse(summary.computedAt) < prefetchAge) return;
   const request = requestSummary(name, key, query, false);
   await request.promise.finally(request.release);
 }
 
-type View = { key: string; data?: Summary; loading: boolean; error: string | null; checkedAt: number };
+type View = { key: string; data?: Summary; loading: boolean; error: string | null };
 
 export function useDashboardSummary<Name extends DashboardName>(name: Name, viewer: string, params: Params) {
   const query = dashboardQuery(params);
@@ -113,24 +115,22 @@ export function useDashboardSummary<Name extends DashboardName>(name: Name, view
     let refreshQueued = false;
 
     const check = async (fresh = false) => {
-      const checkedAt = Date.now();
       if (pending) {
         if (fresh) refreshQueued = true;
-        setView(previous => previous?.key === key ? { ...previous, checkedAt } : previous);
         return;
       }
       const request = requestSummary(name, key, query, fresh);
       pending = request;
-      setView(previous => ({ key, data: previous?.key === key ? previous.data : recentSummary(name, key, checkedAt),
-        loading: true, error: previous?.key === key && !fresh ? previous.error : null, checkedAt }));
+      setView(previous => ({ key, data: previous?.key === key ? previous.data : recentSummary(key, Date.now()),
+        loading: true, error: previous?.key === key && !fresh ? previous.error : null }));
       try {
         const data = await request.promise;
-        if (active) setView({ key, data, loading: false, error: null, checkedAt: Date.now() });
+        if (active) setView({ key, data, loading: false, error: null });
       } catch (error) {
         const failure = error as Error & { status?: number };
         if (active && failure.name !== 'AbortError') setView(previous => ({ key,
           data: previous?.key === key && failure.status !== 401 && failure.status !== 403 ? previous.data : undefined,
-          loading: false, error: failure.message, checkedAt: Date.now() }));
+          loading: false, error: failure.message }));
       } finally {
         request.release();
         pending = null;
@@ -161,11 +161,18 @@ export function useDashboardSummary<Name extends DashboardName>(name: Name, view
   }, [key, name, query]);
 
   const current = view?.key === key ? view : null;
-  const data = (current?.data ?? (current ? undefined : recentSummary(name, key, Date.now()))) as DashboardData[Name] | undefined;
+  const candidate = current?.data ?? (current ? undefined : recentSummary(key, Date.now()));
+  const expiresAt = candidate ? Date.parse(candidate.computedAt) + maxAge : 0;
+  const [, expire] = useState(0);
+  useEffect(() => {
+    if (expiresAt <= Date.now()) return;
+    const timer = setTimeout(() => { expire(value => value + 1); }, expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [key, expiresAt]);
+  const data = (expiresAt > Date.now() ? candidate : undefined) as DashboardData[Name] | undefined;
   return {
     data,
     revision: data ? Date.parse(data.computedAt) : 0,
-    stale: Boolean(data && (current?.checkedAt ?? Date.now()) - Date.parse(data.computedAt) >= dashboards[name].targetAge),
     error: current?.error ?? null,
     loading: current?.loading ?? true,
     refresh,

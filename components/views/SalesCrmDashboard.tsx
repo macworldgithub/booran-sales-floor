@@ -29,7 +29,7 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
   const [selected,setSelected]=useState<{row:PriorityLead;action:string}|null>(null),[view,setView]=useState('cards'),[mode,setMode]=useState('priority');
   const params:Record<string,string|number>={rooftop,...(period==='custom'&&from&&to?{from,to}:{period:period==='custom'?'today':period}),...(source?{source}:{}),...(vehicleType?{vehicleType}:{}),...(staff&&manager?{staff}:{})};
   const viewer=dashboardViewer(user),key=JSON.stringify([viewer,params]);
-  const {data,error,refresh,stale}=useDashboardSummary('pulse',viewer,params);
+  const {data,error,refresh}=useDashboardSummary('pulse',viewer,params);
   const rows=usePaginatedQuery(priorityLeads,{...params,filter,page,limit:10,search,handled:String(handled),notesPreview:'true'},setPage);
   const [people,setPeople]=useState<{id:string;name:string}[]>([]);
   const customerRequest=useRef<AbortController|null>(null),[customerError,setCustomerError]=useState('');
@@ -78,7 +78,7 @@ export function SalesCrmDashboard({rooftop,onOpenLead,onOpenSms,onBookAppointmen
       {manager&&<label className="text-xs font-semibold text-slate-600">Salesperson<select className={field+' mt-1'} value={staff} onChange={e=>setStaff(e.target.value)}><option value="">Entire authorised team</option>{people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
       {period==='custom'&&(!from||!to)&&<p className="text-xs text-amber-800">Choose both dates. Today is shown until the range is complete.</p>}
     </div></details>
-    {data&&<p className="text-xs text-slate-600">Last updated {new Date(data.computedAt).toLocaleTimeString('en-AU',{timeZone:'Australia/Melbourne'})} Melbourne time{stale?' · Update delayed':''}</p>}
+    {data&&<p className="text-xs text-slate-600">Last updated {new Date(data.computedAt).toLocaleTimeString('en-AU',{timeZone:'Australia/Melbourne'})} Melbourne time</p>}
     <QueryStatus error={error} isLoading={!data&&!error} onRetry={refresh}/>
     {customerError&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{customerError}</p>}
     {data&&<>
