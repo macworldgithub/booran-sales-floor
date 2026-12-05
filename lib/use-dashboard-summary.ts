@@ -42,7 +42,7 @@ function startRequest(name: DashboardName, key: string, query: string, refresh: 
   const controller = new AbortController();
   const { endpoint } = dashboards[name];
   const promise = fetchApi<Summary>(`${endpoint}?${query}&snapshot=${refresh ? 'refresh' : 'true'}`,
-    { signal: controller.signal, timeoutMs: name === 'pulse' ? 45000 : 20000 }).then(result => {
+    { signal: controller.signal, timeoutMs: 57000 }).then(result => {
     if (!result.data) throw new Error('The dashboard returned no report.');
     if (controller.signal.aborted || session !== getSessionGeneration()) throw new DOMException('The request expired.', 'AbortError');
     const previous = summaries.get(key);
