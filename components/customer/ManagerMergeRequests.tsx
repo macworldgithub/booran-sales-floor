@@ -38,10 +38,10 @@ export function ManagerMergeRequests({ rooftop, revision, onOpenLead }: { roofto
   }, [rooftop, revision, page, version]);
   const data = stored?.site === rooftop ? stored : null;
   return <details className="min-w-0 space-y-3 rounded-xl border border-amber-200 p-3">
-    <summary className="cursor-pointer text-sm font-bold">Duplicate mobile / manager merge requests ({data?.total || 0})</summary>
+    <summary className="cursor-pointer text-sm font-bold">Suggested merges and merge requests ({data?.total || 0})</summary>
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     {completed?.site === rooftop && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">Merge complete. {completed.name} is the surviving primary.</p>}
-    {data?.total === 0 && <p className="text-xs">No new duplicate-mobile requests.</p>}
+    {data?.total === 0 && <p className="text-xs">No open merge suggestions or requests.</p>}
     {data?.rows.map(review => <MergeReview key={reviewKey(review)} review={review} onOpenLead={onOpenLead} onRefresh={() => setVersion(value => value + 1)} onResolved={primary => {
       if (primary) setCompleted({ site: rooftop, name: primary.name });
       resolved.current.set(review.id, review.updatedAt);
@@ -127,7 +127,9 @@ export function MergeReview({ review, onOpenLead, onResolved, onRefresh }: { rev
   </label>;
   return <div className="min-w-0 space-y-3 break-words rounded-lg border p-3 text-xs">
     <p className="font-semibold">{review.incoming.name} · {review.incoming.phone} · {review.dealership}</p>
-    <p>Flagged by {review.requestedName} for duplicate review.</p>
+    {review.requestedName === 'Nextgate' && review.incomingIsSaved
+      ? <p>Nextgate suggested a merge. The incoming enquiry has its own lead and can be assigned while you review the match.</p>
+      : <p>Flagged by {review.requestedName} for duplicate review.</p>}
     {review.incomingPrimaryId && <p role="status" className="rounded-lg bg-blue-50 p-3 text-blue-900">This enquiry is already linked to its current primary customer. Confirm the details to transfer any missing information and clear this stale review.</p>}
     {review.candidates.length > 1 && <label className="block min-w-0">Existing record to compare<select value={candidateId} disabled={busy || Boolean(review.incomingPrimaryId)} onChange={event => { setCandidateId(event.target.value); changeSelection(false); }} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border p-2">{review.candidates.map(row => <option key={row._id} value={row._id}>{row.name} · {row.source} · {row.owner_name}{row._id === suggestedId ? ' · Suggested' : ''}</option>)}</select></label>}
     {candidate && <fieldset className="min-w-0 space-y-2" disabled={!canResolve || busy}>
