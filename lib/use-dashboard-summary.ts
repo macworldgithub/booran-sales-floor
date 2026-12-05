@@ -13,9 +13,9 @@ type Summary = DashboardData[DashboardName];
 type Params = Record<string, string | number>;
 
 const dashboards = {
-  today: { endpoint: '/daily-traffic', interval: 5000, maxAge: 15000 },
-  dp: { endpoint: '/dp/dashboard', interval: 15000, maxAge: 60000 },
-  pulse: { endpoint: '/crm/report', interval: 10000, maxAge: 60000 },
+  today: { endpoint: '/daily-traffic', interval: 5000, targetAge: 15000, retainFor: 120000 },
+  dp: { endpoint: '/dp/dashboard', interval: 15000, targetAge: 60000, retainFor: 180000 },
+  pulse: { endpoint: '/crm/report', interval: 10000, targetAge: 60000, retainFor: 180000 },
 };
 const summaries = new Map<string, Summary>();
 type SummaryRequest = { promise: Promise<Summary>; controller: AbortController; readers: number };
@@ -84,14 +84,15 @@ function requestSummary(name: DashboardName, key: string, query: string, refresh
 
 function recentSummary(name: DashboardName, key: string, now: number) {
   const summary = summaries.get(key);
-  return summary && now - Date.parse(summary.computedAt) < dashboards[name].maxAge ? summary : undefined;
+  return summary && now - Date.parse(summary.computedAt) < dashboards[name].retainFor ? summary : undefined;
 }
 
 export async function prefetchDashboardSummary(name: DashboardName, viewer: string, params: Params) {
   if (!viewer) return;
   const query = dashboardQuery(params);
   const key = keyFor(name, viewer, query);
-  if (recentSummary(name, key, Date.now())) return;
+  const summary = summaries.get(key);
+  if (summary && Date.now() - Date.parse(summary.computedAt) < dashboards[name].targetAge) return;
   const request = requestSummary(name, key, query, false);
   await request.promise.finally(request.release);
 }
@@ -164,7 +165,7 @@ export function useDashboardSummary<Name extends DashboardName>(name: Name, view
   return {
     data,
     revision: data ? Date.parse(data.computedAt) : 0,
-    stale: Boolean(data && current && current.checkedAt - Date.parse(data.computedAt) >= dashboards[name].maxAge),
+    stale: Boolean(data && (current?.checkedAt ?? Date.now()) - Date.parse(data.computedAt) >= dashboards[name].targetAge),
     error: current?.error ?? null,
     loading: current?.loading ?? true,
     refresh,
