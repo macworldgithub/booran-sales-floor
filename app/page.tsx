@@ -16,7 +16,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { BottomNav } from '@/components/layout/BottomNav';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { dashboardViewer, prefetchDashboardSummary, type DashboardName } from '@/lib/use-dashboard-summary';
+import { dashboardViewer, defaultDashboardParams, prefetchDashboardSummary, usePreparedDashboardSummaries, type DashboardName } from '@/lib/use-dashboard-summary';
 import {
   leadApi,
   inventoryApi,
@@ -90,12 +90,11 @@ function BooranSalesFloorApp() {
   const { scopes, defaultScope } = dealershipSelection(locations, user);
   const selectedRooftop = scopes.includes(requestedRooftop) ? requestedRooftop : defaultScope;
   const viewer = dashboardViewer(user);
+  usePreparedDashboardSummaries(role === 'contractor' || isDepartmentRole(role) ? '' : viewer, scopes);
   useEffect(() => {
     if (!viewer || !selectedRooftop || role === 'contractor' || isDepartmentRole(role)) return;
-    const defaults = { today: { rooftop: selectedRooftop }, dp: { rooftop: selectedRooftop, period: 'mtd' },
-      pulse: { rooftop: selectedRooftop, period: 'today' } };
     const names: DashboardName[] = ['today', 'dp', 'pulse'];
-    const warm = (name: DashboardName) => prefetchDashboardSummary(name, viewer, defaults[name]).catch(() => {});
+    const warm = (name: DashboardName) => prefetchDashboardSummary(name, viewer, defaultDashboardParams(name, selectedRooftop)).catch(() => {});
     const active = names.find(name => name === activeTab && canOpenTab(name, role));
     if (active) void warm(active);
     let cancelled = false;

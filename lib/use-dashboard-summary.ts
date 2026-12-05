@@ -20,6 +20,7 @@ const dashboards = {
 const maxAge = 60000;
 const prefetchAge = 30000;
 const summaries = new Map<string, Summary>();
+const listeners = new Map<string, Set<(summary: Summary) => void>>();
 type SummaryRequest = { promise: Promise<Summary>; controller: AbortController; readers: number };
 const requests = new Map<string, SummaryRequest>();
 let storedSession = -1;
@@ -38,6 +39,24 @@ function keyFor(name: DashboardName, viewer: string, query: string) {
   return JSON.stringify([getSessionGeneration(), viewer, name, query]);
 }
 
+export function defaultDashboardParams(name: DashboardName, rooftop: string): Params {
+  if (name === 'today') return { rooftop };
+  return { rooftop, period: name === 'dp' ? 'mtd' : 'today' };
+}
+
+function rememberSummary(key: string, summary: Summary) {
+  const previous = summaries.get(key);
+  const timestamp = Date.parse(summary.computedAt);
+  if (previous && Date.parse(previous.computedAt) >= timestamp) return previous;
+  if (Date.now() - timestamp < maxAge) {
+    summaries.delete(key);
+    if (summaries.size >= 96) summaries.delete(summaries.keys().next().value!);
+    summaries.set(key, summary);
+    listeners.get(key)?.forEach(listener => listener(summary));
+  }
+  return summary;
+}
+
 function startRequest(name: DashboardName, key: string, query: string, refresh: boolean, requestKey: string, session: number) {
   const controller = new AbortController();
   const { endpoint } = dashboards[name];
@@ -45,12 +64,7 @@ function startRequest(name: DashboardName, key: string, query: string, refresh: 
     { signal: controller.signal, timeoutMs: 57000 }).then(result => {
     if (!result.data) throw new Error('The dashboard returned no report.');
     if (controller.signal.aborted || session !== getSessionGeneration()) throw new DOMException('The request expired.', 'AbortError');
-    const previous = summaries.get(key);
-    if (previous && Date.parse(previous.computedAt) > Date.parse(result.data.computedAt)) return previous;
-    summaries.delete(key);
-    if (summaries.size >= 18) summaries.delete(summaries.keys().next().value!);
-    summaries.set(key, result.data);
-    return result.data;
+    return rememberSummary(key, result.data);
   }).catch((error: Error & { status?: number }) => {
     if (error.status === 401 || error.status === 403) summaries.delete(key);
     throw error;
@@ -60,7 +74,7 @@ function startRequest(name: DashboardName, key: string, query: string, refresh: 
   return request;
 }
 
-function requestSummary(name: DashboardName, key: string, query: string, refresh: boolean) {
+function syncSession() {
   const session = getSessionGeneration();
   if (storedSession !== session) {
     summaries.clear();
@@ -68,7 +82,11 @@ function requestSummary(name: DashboardName, key: string, query: string, refresh
     requests.clear();
     storedSession = session;
   }
+  return session;
+}
 
+function requestSummary(name: DashboardName, key: string, query: string, refresh: boolean) {
+  const session = syncSession();
   const requestKey = JSON.stringify([key, refresh]);
   const request = requests.get(requestKey) ?? startRequest(name, key, query, refresh, requestKey, session);
   request.readers++;
@@ -97,6 +115,48 @@ export async function prefetchDashboardSummary(name: DashboardName, viewer: stri
   if (summary && Date.now() - Date.parse(summary.computedAt) < prefetchAge) return;
   const request = requestSummary(name, key, query, false);
   await request.promise.finally(request.release);
+}
+
+export function usePreparedDashboardSummaries(viewer: string, sites: string[]) {
+  const siteKey = JSON.stringify(sites);
+  useEffect(() => {
+    if (!viewer) return;
+    const rooftops: string[] = JSON.parse(siteKey);
+    const session = syncSession();
+    const controller = new AbortController();
+    let pending = false;
+    const pull = async () => {
+      if (pending || document.visibilityState !== 'visible') return;
+      pending = true;
+      try {
+        for (let index = 0; index < rooftops.length && !controller.signal.aborted; index += 12) {
+          const batch = rooftops.slice(index, index + 12);
+          const query = new URLSearchParams({ sites: JSON.stringify(batch) });
+          const result = await fetchApi<(Partial<DashboardData> & { rooftop: string })[]>(`/dashboard/summaries?${query}`,
+            { signal: controller.signal, timeoutMs: 6500 });
+          if (controller.signal.aborted || session !== getSessionGeneration()) return;
+          for (const row of result.data ?? []) {
+            if (!batch.includes(row.rooftop)) continue;
+            for (const name of ['today', 'dp', 'pulse'] as const) {
+              const report = row[name];
+              if (report) rememberSummary(keyFor(name, viewer, dashboardQuery(defaultDashboardParams(name, row.rooftop))), report);
+            }
+          }
+        }
+      } catch { /* The dashboard still has its own request and retry path. */ }
+      finally { pending = false; }
+    };
+    void pull();
+    const timer = window.setInterval(pull, 10000);
+    document.addEventListener('visibilitychange', pull);
+    window.addEventListener('online', pull);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', pull);
+      window.removeEventListener('online', pull);
+    };
+  }, [viewer, siteKey]);
 }
 
 type View = { key: string; data?: Summary; loading: boolean; error: string | null };
@@ -143,6 +203,12 @@ export function useDashboardSummary<Name extends DashboardName>(name: Name, view
 
     const visible = () => { if (document.visibilityState === 'visible') void check(); };
     const changed = () => { void check(true); };
+    const prepared = (data: Summary) => {
+      if (active) setView(previous => ({ key, data, loading: previous?.key === key && previous.loading, error: null }));
+    };
+    const views = listeners.get(key) ?? new Set();
+    views.add(prepared);
+    listeners.set(key, views);
     refreshRef.current = changed;
     void check();
     const timer = window.setInterval(visible, dashboards[name].interval);
@@ -151,6 +217,8 @@ export function useDashboardSummary<Name extends DashboardName>(name: Name, view
     window.addEventListener('booran:data-changed', changed);
     return () => {
       active = false;
+      views.delete(prepared);
+      if (!views.size) listeners.delete(key);
       refreshRef.current = () => {};
       pending?.release();
       window.clearInterval(timer);

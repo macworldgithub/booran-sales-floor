@@ -232,6 +232,31 @@ test('the dealership selector uses the signed-in account permissions and default
   assert.ok(!isSpecificDealership(southMorangCluster));
 });
 
+test('a prepared batch displays the next dealership immediately and drops expired reports', async () => {
+  const { hookHarness } = require('./helpers/hook-harness.cjs');
+  const harness = hookHarness(), window = new EventTarget(), document = new EventTarget();
+  window.setInterval = () => 0;
+  window.clearInterval = () => {};
+  document.visibilityState = 'visible';
+  let now = Date.now();
+  const report = { computedAt: new Date(now - 20000).toISOString() };
+  const { usePreparedDashboardSummaries, useDashboardSummary } = load('lib/use-dashboard-summary.ts', {
+    window, document, Date: { now: () => now, parse: Date.parse }, setTimeout: () => 0, clearTimeout: () => {},
+  }, { react: harness.react, './api': { getSessionGeneration: () => 1,
+    fetchApi: path => path.startsWith('/dashboard/summaries') ? Promise.resolve({ data: [{ rooftop: 'Kia', today: report }] }) : new Promise(() => {}),
+  } });
+  const render = rooftop => harness.render(() => {
+    usePreparedDashboardSummaries('viewer', ['Hyundai', 'Kia']);
+    return useDashboardSummary('today', 'viewer', { rooftop });
+  });
+  assert.equal(render('Hyundai').data, undefined);
+  await new Promise(setImmediate);
+  assert.equal(render('Kia').data, report);
+  now += 40000;
+  assert.equal(render('Kia').data, undefined);
+  harness.cleanup();
+});
+
 test('pagination keeps current rows during refresh and hides results from a previous filter', async () => {
   const { hookHarness, fakeTimers } = require('./helpers/hook-harness.cjs');
   const harness = hookHarness(), timers = fakeTimers(), window = new EventTarget();
@@ -506,6 +531,7 @@ test('late lead, vehicle and notification updates cannot reopen closed dialogs o
   const harness = hookHarness(), window = new EventTarget();
   window.location = { href: 'https://floor.test/' };
   window.setInterval = () => 0;
+  window.clearInterval = () => {};
   window.setTimeout = () => 0;
   window.clearTimeout = () => {};
   const mocks = { react: harness.react, '@/lib/auth': { useAuth: () => ({ user: { role: 'manager' }, locations: [] }) } };
