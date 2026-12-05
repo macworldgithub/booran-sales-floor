@@ -1,5 +1,5 @@
 'use client';
-import { allLocations, dealershipSelection } from '@/lib/locations';
+import { allLocations, dealershipLabel, dealershipSelection } from '@/lib/locations';
 import { useAuth } from '@/lib/auth';
 
 export function RooftopOptions({ allValue = 'all', allowAll = true }: { allValue?: string; allowAll?: boolean }) {
@@ -10,6 +10,6 @@ export function RooftopOptions({ allValue = 'all', allowAll = true }: { allValue
     {!allowAll && !options.length && <option value="" disabled>{locationsError ? 'Dealership directory unavailable' : 'Loading dealerships...'}</option>}
     {options.map(name => name === allLocations
       ? <option key={name} value={allValue}>{user?.role === 'super_admin' ? 'All dealerships' : `All ${user?.site || 'authorised'} dealerships`}</option>
-      : <option key={name} value={name}>{name}</option>)}
+      : <option key={name} value={name}>{dealershipLabel(name)}</option>)}
   </>;
 }

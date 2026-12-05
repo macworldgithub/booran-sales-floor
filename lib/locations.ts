@@ -3,9 +3,11 @@ import type { AuthUser } from './auth';
 export const allLocations = 'All Locations';
 export const southMorangCluster = 'South Morang Cluster';
 export const southMorangSites = ['BYD South Morang', 'South Morang Hyundai'];
+const southMorangChery = 'Chery South Morang';
+const southMorangDealerships = [...southMorangSites, 'South Morang Kia', southMorangChery];
 
 const siteKey = (site: string) => site.trim().toLowerCase();
-const southMorangKeys = new Set(southMorangSites.map(siteKey));
+const southMorangKeys = new Set(southMorangDealerships.map(siteKey));
 const groups = new Set(['', '*', 'all', siteKey(allLocations), 'south morang', siteKey(southMorangCluster)]);
 
 export function isSpecificDealership(site: string): boolean {
@@ -14,6 +16,10 @@ export function isSpecificDealership(site: string): boolean {
 
 export function specificDealerships(locations: string[]): string[] {
   return locations.filter(isSpecificDealership);
+}
+
+export function dealershipLabel(site: string) {
+  return siteKey(site) === siteKey(southMorangChery) ? 'South Morang Chery / Lepas' : site;
 }
 
 export function dealershipSelection(locations: string[], user: Pick<AuthUser, 'site' | 'role' | 'allowedSites'> | null) {
@@ -27,7 +33,7 @@ export function dealershipSelection(locations: string[], user: Pick<AuthUser, 's
     .map(site => [siteKey(site), site.trim()]));
   const cluster = southMorangSites.every(site => known.has(siteKey(site)));
   const otherSites = [...known].filter(([key]) => !southMorangKeys.has(key)).map(([, site]) => site);
-  const sites = [...southMorangSites.filter(site => known.has(siteKey(site))), ...otherSites];
+  const sites = [...southMorangDealerships.filter(site => known.has(siteKey(site))), ...otherSites];
   const southMorangOnly = !admin && !legacySouthMorang && sites.length > 0 && !otherSites.length;
   const options = cluster ? [southMorangCluster, ...sites] : sites;
   const homeKey = siteKey(user?.site || '');

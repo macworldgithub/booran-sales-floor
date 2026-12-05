@@ -203,12 +203,13 @@ test('booking options exclude location groups and daylight-saving gaps cannot sh
 test('the dealership selector uses the signed-in account permissions and defaults to the South Morang cluster when available', () => {
   const { dealershipSelection, isSpecificDealership, southMorangCluster, southMorangSites } = load('lib/locations.ts');
   const [byd, hyundai] = southMorangSites;
-  const directory = ['South Morang', hyundai, 'South Morang Kia', byd, 'Chery South Morang'];
+  const kia = 'South Morang Kia', chery = 'Chery South Morang';
+  const directory = ['South Morang', hyundai, kia, byd, chery];
   const user = { role: 'manager', site: hyundai, allowedSites: [hyundai, byd] };
   assert.deepEqual(dealershipSelection([], user), {
     sites: [byd, hyundai], scopes: [southMorangCluster, byd, hyundai], defaultScope: southMorangCluster,
   });
-  for (const site of southMorangSites) {
+  for (const site of [byd, hyundai, kia, chery]) {
     assert.deepEqual(dealershipSelection(directory, { ...user, site, allowedSites: [site] }), {
       sites: [site], scopes: [site], defaultScope: site,
     });
@@ -218,6 +219,12 @@ test('the dealership selector uses the signed-in account permissions and default
   });
   assert.deepEqual(RooftopOptions({}).props.children[1].map(option => option.props.value), [southMorangCluster, byd, hyundai]);
   assert.deepEqual(RooftopOptions({ allowAll: false }).props.children[1].map(option => option.props.value), [byd, hyundai]);
+  const clusterUser = { ...user, allowedSites: [hyundai, byd, kia, chery] };
+  const expanded = load('components/ui/RooftopOptions.tsx', {}, {
+    '@/lib/auth': { useAuth: () => ({ user: clusterUser, locations: directory }) },
+  }).RooftopOptions({}).props.children[1];
+  assert.deepEqual(expanded.map(option => option.props.value), [southMorangCluster, byd, hyundai, kia, chery]);
+  assert.equal(expanded.at(-1).props.children, 'South Morang Chery / Lepas');
   const admin = dealershipSelection(directory, { role: 'super_admin', site: 'All Locations', allowedSites: ['*'] });
   assert.equal(admin.defaultScope, 'All Locations');
   assert.deepEqual(admin.scopes.slice(0, 3), [southMorangCluster, byd, hyundai]);
